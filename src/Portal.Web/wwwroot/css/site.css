@@ -189,6 +189,9 @@ dialog .inline-back { display:none; }
 .table-tools .list-heading h2 .total-pill { vertical-align:middle; }
 .attention-table .secondary-line { white-space:normal; }
 .register table.position-directory { min-width:56rem; }
+@media(min-width:601px) {
+  .roles-table th:first-child { min-width:13.5rem; }
+}
 .mobile-data { display:none; }
 .hero-text,.panel-body h2,.tablebox .secondary-line { overflow-wrap:anywhere; }
 @media(max-width:600px) {

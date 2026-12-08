@@ -6,6 +6,15 @@ Vendedores, supervisores y operadores usan PortalPedidos para saber quién atien
 
 ## Instalación
 
+Desde la raíz del repositorio, elige el lanzador de la instalación que quieres abrir.
+
+| Instalación | Comando de PowerShell | Acceso | Datos |
+| --- | --- | --- | --- |
+| Windows con .NET y SQL Server, después de preparar esquema y cuentas | `.\IniciarPortal.cmd` | `https://localhost:7271/Account/Login` | SQL de Windows. La carga opcional de equipos requiere `PortalDb` y el simulador en 7117. |
+| Docker Desktop con contenedores Linux | `.\AbrirPortalDocker.cmd` | `https://localhost:8271/Account/Login` por defecto | `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo` en el volumen de Compose. |
+
+Cada instalación guarda sus cuentas, contraseñas, equipos y pedidos. Una instalación nueva puede mostrar cero equipos. El administrador ve el directorio completo en **Equipos → Todos** con la búsqueda vacía. [Preparar Windows y Visual Studio](docs/VISUAL-STUDIO.md) · [Preparar Docker](docker/README.md)
+
 En Windows con Docker Desktop en modo Linux x64, haz doble clic en **AbrirPortalDocker.cmd** cada día. El archivo inicia Docker Desktop si hace falta y abre el acceso en el puerto de esta copia. En una instalación nueva te pide confirmación para ejecutar `docker\Initialize-Demo.ps1`. También puedes crear un acceso directo a ese archivo y llamarlo **Abrir PortalPedidos**.
 
 El inicializador construye las aplicaciones .NET 10, prepara SQL Server Developer, aplica las migraciones y carga el catálogo y tres cuentas de demostración. Con los tres servicios saludables, configura la confianza del navegador en el certificado público de esa instalación y abre `https://localhost:8271/Account/Login`. La contraseña inicial de las cuentas se genera en `.docker-local/seed-password`. [Certificado y navegador](docker/README.md#certificados-y-navegador) · [Instalación con SQL Server y Visual Studio](docs/VISUAL-STUDIO.md)
@@ -17,6 +26,10 @@ El inicializador construye las aplicaciones .NET 10, prepara SQL Server Develope
 3. Cierra la sesión del vendedor, entra como `operador@portal.test` y abre **Integraciones**. **Atención operativa** muestra las operaciones abiertas. Para localizar un pedido ya confirmado por su número, abre **Monitor completo e historial** y consulta sus intentos.
 
 ## Funcionalidades
+
+### Cargos, acceso y cese
+
+**Roles y permisos → Cargos y áreas** permite consultar los trece cargos del catálogo. En **Usuarios → Administrar usuario** aparecen el área, los cargos vigentes, los equipos y los roles efectivos. Cambiar el cargo conserva los permisos de Identity. **Finalizar asignación** cierra el cargo elegido. **Registrar cese** retira el acceso, cierra las relaciones comerciales y revoca la sesión en la siguiente petición. Los pedidos y el historial siguen disponibles para las cuentas autorizadas. [Perfil e historial laboral](docs/DISENO-PORTAL.md#perfil-profesional-en-usuarios)
 
 ### Captura de pedidos
 

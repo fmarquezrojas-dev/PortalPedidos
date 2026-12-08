@@ -19,7 +19,7 @@ En **Administrar secretos de usuario** de cada proyecto ejecutable, configura es
 ```json
 {
   "ConnectionStrings": {
-    "PortalDb": "Server=SERVIDOR_SQL;Database=PortalPedidosDev;Integrated Security=True;Encrypt=True;TrustServerCertificate=False"
+    "PortalDb": "Server=SERVIDOR_SQL;Database=PortalDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=False"
   },
   "Erp": {
     "BaseUrl": "https://localhost:7117/",
@@ -33,7 +33,7 @@ En **Administrar secretos de usuario** de cada proyecto ejecutable, configura es
 ```json
 {
   "ConnectionStrings": {
-    "ErpSimulatorDb": "Server=SERVIDOR_SQL;Database=ErpSimulatorDev;Integrated Security=True;Encrypt=True;TrustServerCertificate=False"
+    "ErpSimulatorDb": "Server=SERVIDOR_SQL;Database=ErpSimulatorDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=False"
   },
   "Simulator": {
     "ApiKey": "CLAVE_COMPARTIDA"
@@ -74,6 +74,8 @@ dotnet run --project src/Portal.Web --no-build --no-launch-profile -- --environm
 Para arrancar desde PowerShell en lugar del IDE, ejecuta `.\IniciarPortal.cmd`. El iniciador compila en Debug y abre el portal cuando ambos servicios responden. Para pasar a F5, pulsa **Entrar** en la consola **PortalPedidos - Inicio conjunto** o cierra esa ventana. Así se liberan los puertos y las DLL de ambos proyectos. Si la sesión se inició en Visual Studio, utiliza **Depurar → Detener depuración** (`Mayús+F5`).
 
 ### Dónde consultar los equipos existentes
+
+La muestra es opcional. Primero aplica las migraciones, inicia el simulador y sincroniza el catálogo. La carga admite Windows en `Development`, la base `PortalDb` y la URL exacta `https://localhost:7117/`. Para SQL Server acepta `localhost`, `.`, `(local)` o el nombre del equipo. Una instancia `(localdb)\NOMBRE` requiere autenticación integrada. En una copia nueva, abre **Equipos** para consultar el directorio vacío o prepara la muestra con el comando de esta sección.
 
 La carga de Windows resuelve los equipos por código y las personas por correo en `PortalDb`. Tanto la carga local como la de Docker leen [las cinco definiciones comerciales](../src/Portal.Web/Development/commercial-teams.json). Cada instalación mantiene sus propias relaciones e identificadores.
 
@@ -137,6 +139,10 @@ Los códigos `EQ-01`, `EQ-02` y `EQ-03` pertenecen a la muestra HTML de Lima, Su
 El 7 de diciembre de 2026, Visual Studio se detuvo en `CustomerDirectoryQuery.SearchAsync` durante el conteo por estado. La petición era `GET /Customers`, con identificador `0HNQKKSCM6TLM:0000001D`. La pila mostraba `RelationalConnection.OpenInternalAsync` y `ExecuteReaderAsync`. En el flujo HTTP/2 29, Kestrel registró `RstStreamReceived` y `Aborted`. Su fuente de cancelación ya estaba activada. La excepción era `TaskCanceledException`, sin excepción interna.
 
 MVC proporciona el token de la petición a `CustomersController.Index`. La acción lo pasa a `SearchAsync`, que lo entrega a `ToDictionaryAsync` y a la lectura de la página. Así, una petición cuya conexión se ha abandonado puede interrumpir el trabajo de EF. Para diagnosticar otra pausa, conserva el identificador de la petición, comprueba el estado del flujo en Kestrel y contrasta su resultado con el de la siguiente navegación en el navegador.
+
+En la comprobación de cierre con Edge y la cuenta de administración de demostración, esperar la carga devolvió HTTP 200 y los diez códigos de C001 a C010. Al detener una segunda navegación ya recibida por Kestrel, Edge registró `net::ERR_ABORTED` y el servidor cerró esa petición con 499. La navegación vigente devolvió 200 y los mismos diez códigos. Si la respuesta ya está en tránsito, Kestrel también puede terminar con 200 aunque Edge haya descartado la página. La pila y el token de la pausa registrada corresponden a una cancelación de petición. No se observó un fallo SQL en la petición vigente.
+
+En esta misma instalación, **Usuarios → Administrar usuario** permitió abrir **Finalizar asignación** y **Registrar cese** para una cuenta con cargo vigente y cerrar ambos formularios con el teclado. El navegador registró cero envíos en esos dos recorridos. Para confirmar un cese de prueba, utiliza cuentas sintéticas en una instalación aislada.
 
 ## Comprobar una suplencia
 

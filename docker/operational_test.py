@@ -101,6 +101,25 @@ def exercise_inbox(demo, operator):
         expect(page).to_have_url(re.compile(r"[?&]pageNumber=1(?:&|$)", re.I))
         expect(orders).to_have_text(first_orders)
         page.get_by_role("link", name="Integraciones", exact=True).click()
+        categories = {}
+        for category, label, count, sample_number in [
+            ("Review", "Requiere revisión", 22, 1),
+            ("Uncertain", "Resultado ERP por confirmar", 1, 23),
+            ("ExpiredLease", "Procesamiento con plazo vencido", 1, 24),
+            ("Delayed", "Pendiente con demora", 1, 27),
+            ("Monitoring", "Seguimiento normal", 3, 28),
+        ]:
+            page.goto(INBOX + "?category=" + category)
+            expect(page.locator(".tabs [aria-current=page]")).to_have_text(re.compile(rf"{label}\s+{count}"))
+            expect(page.locator("#list-heading .total-pill")).to_have_text(str(count))
+            # Revisión tiene dos páginas. Abrir el detalle de una fila visible.
+            link = page.locator("tbody a").first if category == "Review" else page.get_by_role(
+                "link", name=f"Pedido #{cases[sample_number]['PublicNumber']}", exact=True)
+            number = int(link.inner_text().split("#")[-1])
+            link.click()
+            expect(page.locator(".hero h1")).to_have_text(f"Integración del pedido #{number}")
+            categories[category] = {"total": count, "detailOrder": number}
+        page.goto(INBOX)
         def visit(n):
             page.goto(INBOX + "?orderNumber=" + str(cases[n]["PublicNumber"]))
             return page.locator("tbody tr")
@@ -185,7 +204,7 @@ def exercise_inbox(demo, operator):
         assert "No hay operaciones pendientes" not in html
     finally:
         demo.execute_sql("EXEC sp_rename 'OperationalTestAttempts','IntegrationAttempts'")
-    return dict(review=len(first + second), pages=[len(first), len(second)], returnedToPage=2,
+    return dict(categories=categories, review=len(first + second), pages=[len(first), len(second)], returnedToPage=2,
                 queuedOrderPages=[len(first_orders), len(next_orders)],
                 thresholdSeconds=300, thresholdOrder=cases[28]["PublicNumber"],
                 normalAtSeconds=initial_age, delayedAtSeconds=age,

@@ -18,8 +18,10 @@ internal sealed class WindowsDemo(PortalDbContext db, UserManager<ApplicationUse
     {
         var sql = new SqlConnectionStringBuilder(app.Configuration.GetConnectionString("PortalDb"));
         var localServers = new[] { "localhost", ".", "(local)", Environment.MachineName };
+        bool localDb = sql.DataSource.StartsWith(@"(localdb)\", StringComparison.OrdinalIgnoreCase)
+            && sql.IntegratedSecurity;
         if (!app.Environment.IsDevelopment() || !OperatingSystem.IsWindows() ||
-            !localServers.Contains(sql.DataSource, StringComparer.OrdinalIgnoreCase) ||
+            !(localDb || localServers.Contains(sql.DataSource, StringComparer.OrdinalIgnoreCase)) ||
             !string.Equals(sql.InitialCatalog, "PortalDb", StringComparison.OrdinalIgnoreCase) ||
             !Uri.TryCreate(app.Configuration["Erp:BaseUrl"], UriKind.Absolute, out var erp) ||
             erp != new Uri("https://localhost:7117/"))

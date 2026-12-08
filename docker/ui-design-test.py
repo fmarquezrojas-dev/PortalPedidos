@@ -361,9 +361,22 @@ def verify_professional_profile(page, account, team_url, email, password):
         expect(profile.get_by_role("link")).to_have_attribute("href", urlsplit(team_url).path)
         expect(profile.get_by_text("Sin cargo asignado", exact=True)).to_be_visible()
         profile.get_by_text("Asignar cargo", exact=True).click()
-        expect(profile.locator("input[type=radio]")).to_have_count(5)
+        options = profile.locator("input[name=selection]")
+        expect(options).to_have_count(13)
+        assert len(set(options.evaluate_all("items => items.map(item => item.value)"))) == 13
+        titles = profile.locator("label[for^=position-] strong").all_text_contents()
+        directory = page.context.new_page()
+        try:
+            assert directory.goto("/Roles/Positions").status == 200
+            listed = directory.locator(".position-directory tbody th").evaluate_all(
+                "cells => cells.map(cell => cell.firstChild.textContent.trim())")
+            assert len(set(titles)) == 13 and sorted(titles) == sorted(listed)
+        finally:
+            directory.close()
         profile.get_by_label("Arquitecto de soluciones", exact=False).check()
         profile.get_by_role("button", name="Guardar cargo").click()
+        expect(profile.get_by_text("Finalizar asignación de Arquitecto de soluciones")).to_be_visible()
+        page.reload()
         expect(profile.locator("p").first).to_contain_text("Arquitecto de soluciones")
         expect(profile.locator("p").first).to_contain_text("Preventa e ingeniería de soluciones")
         expect(profile.locator("p").nth(1)).to_contain_text("requisitos técnicos")

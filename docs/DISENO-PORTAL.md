@@ -34,11 +34,15 @@ Para comprobar también altas de usuarios y equipos, incorporación y retiro de 
 
 En **Usuarios → Administrar usuario**, el perfil reúne el área, el cargo y su función. La misma ficha enlaza los equipos comerciales activos en los que la persona supervisa o tiene una membresía vigente. El administrador puede guardar el cargo en un formulario propio. Los permisos se gestionan en el formulario de accesos de Identity. La ficha de equipo muestra el cargo registrado junto al supervisor y a los miembros actuales.
 
-El catálogo se instala con la migración `AddProfessionalPositions`. Las cuentas existentes comienzan con el cargo pendiente de asignación.
+La migración `AddProfessionalPositions` instala los cinco cargos iniciales. `PositionAccessAndDevelopmentScenarios` amplía el catálogo a trece y documenta el alcance de acceso previsto. `DocumentRecoveryPermission` precisa el permiso de recuperación ERP. **Roles y permisos → Cargos y áreas** muestra la matriz completa. Identity aplica los roles asignados a cada cuenta.
 
 Una persona puede ejercer varios cargos. **Finalizar asignación** pide un motivo y cierra solo el cargo elegido. El historial de la ficha muestra quién lo finalizó y la fecha efectiva en hora de Lima. Las listas de Usuarios y Equipos muestran el cargo vigente asignado más recientemente. La migración `TrackEmploymentAssignments` incorpora los cargos previos y recupera su fecha de alta y su autor cuando constan en auditoría.
 
 **Registrar cese** surte efecto al guardar. En el directorio de esta instalación, cierra los cargos, las membresías, la supervisión de equipos activos, la cartera de la persona y sus suplencias vigentes o futuras. El equipo de un supervisor cesado sigue activo y muestra «Sin supervisor asignado». El cese retira los roles y el acceso, incluso en la siguiente solicitud de una sesión abierta. Los pedidos conservan su titular y su equipo históricos. Solo administración puede consultar el motivo en la ficha de la persona. **Cuenta activa** sigue disponible para suspensiones temporales de acceso.
+
+Las referencias de los cinco cargos iniciales se recogen a continuación. Los ocho incorporados después son Gerente general, Jefe comercial, Coordinador de logística y despacho, Jefe de operaciones, Analista administrativo, Analista de integraciones ERP, Auditor interno y Administrador del portal.
+
+La captura muestra la vista Razor en Windows, con datos de demostración y el foco de teclado visible. [Roles y permisos a 1440 × 900](IMAGES/roles-windows.png)
 
 | Área | Cargo | Referencia profesional |
 | --- | --- | --- |

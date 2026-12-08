@@ -6,6 +6,8 @@ de imágenes y el puerto local 8271 libre. SQL Server usa la edición Developer.
 
 ## Primera preparación
 
+En una instalación nueva la semilla prepara catálogo, roles y tres cuentas. Los cinco equipos y trece pedidos observados en 8271 pertenecen a una instalación de demostración ya poblada. Para consultar sus cifras, entra con una cuenta administradora, abre **Equipos → Todos** o **Pedidos → Todos** y limpia la búsqueda. Windows en 7271 tiene su propio SQL y directorio de Identity. La [guía de Windows](../docs/VISUAL-STUDIO.md) describe la carga opcional de sus equipos y casos ERP.
+
 En Windows, abre **AbrirPortalDocker.cmd** en la raíz. Si la copia es nueva, confirma con **S** para ejecutar el inicializador. Para preparar la instalación desde PowerShell, ejecuta:
 
 ```powershell
@@ -242,3 +244,11 @@ Desde la raíz, con el entorno Python de captura preparado, ejecuta:
 ```
 
 La ejecución prueba primero captura y atención operativa con la cartera abierta. Después crea dos equipos en la copia aislada, activa la restricción y comprueba las vistas por rol, dos altas concurrentes, los límites de fecha en Lima y el envío tras revocación o vencimiento. Compara las líneas guardadas y los mensajes Outbox en SQL, y comprueba el recibo y la reserva del ERP para un pedido encolado durante la suplencia. El resultado se guarda en `capture-portfolio.json` junto con las regresiones.
+
+Para verificar además la actualización desde el esquema de `c53707c` conservando clientes, asignaciones, membresías, pedidos y líneas, usa la misma combinación que el workflow de GitHub.
+
+```powershell
+.\docker\Test-Capture.ps1 -Python $pythonCaptura -MeasureBaseline -Portfolio
+```
+
+Si Docker Desktop ha agotado sus redes automáticas, añade `-Subnet` con un CIDR libre que hayas comprobado para esa ejecución. La suite elige un puerto libre y crea un proyecto, una red y volúmenes propios.
