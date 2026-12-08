@@ -1,12 +1,14 @@
 @model Portal.Application.DTOs.Catalog.ProductCatalogPageDto
 
 @using System.Globalization
+@using Portal.Application.DTOs.Catalog
 @using Portal.Web.Formatting
 
 @{
     ViewData["Title"] = "Catálogo";
 
     var culture = CultureInfo.GetCultureInfo("es-PE");
+    var route = new Dictionary<string, string> { ["search"] = Model.Search, ["availability"] = Model.Availability?.ToString() ?? "" };
     var nowUtc = DateTime.UtcNow;
 
     bool hasCatalog =
@@ -30,19 +32,56 @@
 }
 
 <div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Productos y precios", "Catálogo", "Consulta los productos, precios y existencias del almacén 01.", "package"))' />
+
+    <partial name="_Metrics" model='@(new[] { ("Productos activos", Model.MatchingCount), ("Con existencias", Model.AvailableCount), ("Sin existencias", Model.OutOfStockCount) })' />
+    <section class="register compact-list" aria-labelledby="list-title">
+        <partial name="_ListTools" model='@(new ListToolbar("Listado de productos", Model.TotalCount, "Buscar producto…", route, HasFilters: false))' />
+        <div class="tabwrap"><nav class="tabs" aria-label="Disponibilidad en almacén">
+            @foreach (var tab in new (CatalogAvailability? Value, string Label)[] {
+                (null, "Todos"), (CatalogAvailability.Available, "Con existencias"),
+                (CatalogAvailability.OutOfStock, "Sin existencias"), (CatalogAvailability.NoReading, "Sin lectura") })
+            {
+                <a class="tab" asp-action="Index" asp-route-search="@Model.Search" asp-route-availability="@tab.Value"
+                   aria-current="@(Model.Availability == tab.Value ? "page" : null)">@tab.Label</a>
+            }
+        </nav></div>
+        @if (Model.Items.Count == 0)
+        {
+            bool filtered = Model.Availability.HasValue || !string.IsNullOrEmpty(Model.Search);
+            <partial name="_EmptyList" model='@(("Sin productos", filtered ? "Prueba otra búsqueda o cambia la disponibilidad." : "No hay productos activos disponibles.", filtered))' />
+        }
+        else
+        {
+            <div class="tablebox"><table class="catalog-table">
+                <thead><tr><th scope="col">Producto</th><th scope="col">Unidad</th><th scope="col">Precio ref. sin impuestos</th>
+                    <th scope="col">Disponible</th><th scope="col" class="action-col"><span class="sr">Ficha</span></th></tr></thead>
+                <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    var stock = item.AvailableStock;
+                    <tr><td><div class="cell-main"><span class="cell-icon blue"><partial name="_Icon" model='@("package")' /></span>
+                        <div><strong><a class="record-link" href="#producto-@item.Id" data-local-detail aria-haspopup="dialog">@item.Name</a></strong>
+                            <small class="secondary-line">@item.Code</small></div></div></td>
+                        <td>@item.UnitCode</td><td class="text-nowrap">S/ @item.UnitPrice.ToString("0.00##", culture)</td>
+                        <td><span class="chip @(stock is null ? "gray" : stock == 0 ? "orange" : "teal")">
+                            @(stock is null ? "Sin lectura" : stock == 0 ? "Sin existencias" : stock.Value.ToString("0.####", culture))
+                        </span></td>
+                        <td><a class="details" href="#producto-@item.Id" data-local-detail aria-haspopup="dialog" aria-label="Ver ficha de @item.Name"><partial name="_Icon" model='@("chevron-right")' /></a></td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+        <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize, route))' />
+    </section>
     <div class="d-flex flex-wrap justify-content-between
         align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">PRODUCTOS Y EXISTENCIAS</p>
-            <h1 class="h3 mb-1">Catálogo de productos</h1>
-            <p class="text-muted mb-0">
-                Almacén 01 · Moneda PEN
-            </p>
-        </div>
 
         <a asp-controller="Catalog"
            asp-action="Index"
            asp-route-search="@Model.Search"
+           asp-route-availability="@Model.Availability"
            asp-route-pageNumber="@Model.PageNumber"
            class="btn btn-outline-secondary">
             Actualizar vista
@@ -121,174 +160,24 @@
         </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form asp-controller="Catalog"
-                  asp-action="Index"
-                  method="get"
-                  class="row g-2 align-items-end mb-4">
-
-                <div class="col-md-8">
-                    <label for="search" class="form-label">
-                        Buscar por código o nombre
-                    </label>
-
-                    <input id="search"
-                           name="search"
-                           value="@Model.Search"
-                           maxlength="100"
-                           class="form-control"
-                           placeholder="Ejemplo: cemento o P001" />
-                </div>
-
-                <div class="col-md-auto">
-                    <button type="submit" class="btn btn-primary">
-                        Buscar
-                    </button>
-                </div>
-
-                <div class="col-md-auto">
-                    <a asp-controller="Catalog"
-                       asp-action="Index"
-                       class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
-                </div>
-            </form>
-
-            <div class="d-flex flex-wrap justify-content-between
-                gap-2 mb-3">
-                <span class="text-muted">
-                    Productos encontrados: @Model.TotalCount
-                </span>
-
-                <span class="small text-muted">
-                    Precios referenciales sin impuestos
-                </span>
-            </div>
-
-            @if (Model.Items.Count == 0)
-            {
-                <div class="text-center border rounded p-4">
-                    @if (string.IsNullOrWhiteSpace(Model.Search))
-                    {
-                        <p class="mb-0">
-                            No hay productos activos disponibles.
-                        </p>
-                    }
-                    else
-                    {
-                        <p class="mb-0">
-                            No se encontraron productos para esta búsqueda.
-                        </p>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead>
-                            <tr>
-                                <th>Código</th>
-                                <th>Producto</th>
-                                <th>Unidad</th>
-                                <th class="text-end">
-                                    Precio ref. sin impuestos
-                                </th>
-                                <th class="text-end">
-                                    Disponible
-                                </th>
-                                <th>Lectura · Perú</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach (var item in Model.Items)
-                            {
-                                <tr>
-                                    <td class="text-nowrap">
-                                        @item.Code
-                                    </td>
-
-                                    <td>@item.Name</td>
-
-                                    <td>@item.UnitCode</td>
-
-                                    <td class="text-end text-nowrap">
-                                        S/ @item.UnitPrice.ToString(
-                                                                                    "0.00##",
-                                                                                    culture)
-                                    </td>
-
-                                    <td class="text-end">
-                                        @if (!item.AvailableStock.HasValue)
-                                        {
-                                            <span class="badge bg-secondary">
-                                                Sin lectura
-                                            </span>
-                                        }
-                                        else if (item.AvailableStock.Value == 0)
-                                        {
-                                            <span class="badge bg-warning text-dark">
-                                                Sin existencias
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            @item.AvailableStock.Value.ToString(
-                                                "0.####",
-                                                culture)
-                                        }
-                                    </td>
-
-                                    <td class="text-nowrap">
-                                        @PortalDateTime.Format(
-                                            item.StockObservedAtUtc)
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-
-            <div class="d-flex flex-wrap justify-content-between
-                align-items-center gap-3 mt-3">
-                <span class="text-muted">
-                    Página @Model.PageNumber de @Model.TotalPages
-                </span>
-
-                <div class="d-flex gap-2">
-                    @if (Model.HasPreviousPage)
-                    {
-                        <a asp-controller="Catalog"
-                           asp-action="Index"
-                           asp-route-search="@Model.Search"
-                           asp-route-pageNumber="@(Model.PageNumber - 1)"
-                           class="btn btn-outline-primary">
-                            Anterior
-                        </a>
-                    }
-
-                    @if (Model.HasNextPage)
-                    {
-                        <a asp-controller="Catalog"
-                           asp-action="Index"
-                           asp-route-search="@Model.Search"
-                           asp-route-pageNumber="@(Model.PageNumber + 1)"
-                           class="btn btn-outline-primary">
-                            Siguiente
-                        </a>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-
     <p class="small text-muted mt-3">
         Las existencias corresponden a la última lectura recibida.
         La confirmación del pedido dependerá de la disponibilidad
         validada por el ERP.
     </p>
 </div>
+@foreach (var item in Model.Items)
+{
+    <section id="producto-@item.Id" class="local-detail register panel-body">
+        <div class="detail-icon blue"><partial name="_Icon" model='@("package")' /></div>
+        <h2 data-panel-heading tabindex="-1">@item.Name</h2>
+        <dl class="info"><dt>Código ERP</dt><dd>@item.Code</dd></dl>
+        <dl class="info"><dt>Unidad</dt><dd>@item.UnitCode</dd></dl>
+        <dl class="info"><dt>Precio referencial sin impuestos</dt><dd>S/ @item.UnitPrice.ToString("0.00##", culture)</dd></dl>
+        <dl class="info"><dt>Disponible · almacén 01</dt><dd>@(item.AvailableStock?.ToString("0.####", culture) ?? "Sin lectura")</dd></dl>
+        <dl class="info"><dt>Lectura · Perú</dt><dd>@PortalDateTime.Format(item.StockObservedAtUtc)</dd></dl>
+        <a class="button secondary inline-back" href="#list-title">Volver al catálogo</a>
+    </section>
+}
+<partial name="_Drawer" />
+@section Scripts { <script src="~/js/list-drawer.js" asp-append-version="true"></script> }

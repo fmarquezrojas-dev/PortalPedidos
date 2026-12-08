@@ -1,0 +1,5 @@
+@{ bool positions = ViewContext.RouteData.Values["action"]?.ToString() == "Positions"; }
+<nav class="tabs mb-3" aria-label="Roles y permisos">
+    <a class="tab" asp-action="Index" aria-current="@(!positions ? "page" : null)">Roles de acceso</a>
+    <a class="tab" asp-action="Positions" aria-current="@(positions ? "page" : null)">Cargos y áreas</a>
+</nav>

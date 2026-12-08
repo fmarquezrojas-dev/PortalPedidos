@@ -1,0 +1,25 @@
+@model ListToolbar
+<div class="table-tools">
+    <div class="list-heading"><h2 id="list-title">@Model.Title</h2><span class="total-pill">@Model.Count</span></div>
+    <div class="tools">
+        <form class="search" asp-action="Index" method="get" role="search">
+            @foreach (var pair in Model.Query.Where(pair => pair.Key != Model.SearchKey && pair.Value != ""))
+            { <input type="hidden" name="@pair.Key" value="@pair.Value" /> }
+            <button type="submit" aria-label="@Model.Placeholder"><partial name="_Icon" model='@("search")' /></button>
+            <input type="@(Model.Numeric ? "number" : "search")" min="@(Model.Numeric ? "1" : null)" name="@Model.SearchKey" id="search" maxlength="100" value="@Model.Query.GetValueOrDefault(Model.SearchKey)" placeholder="@Model.Placeholder" aria-label="@Model.Placeholder" />
+        </form>
+        @if (Model.HasFilters)
+        {
+        <a href="#advanced" class="button secondary" data-filters aria-haspopup="dialog">
+            <partial name="_Icon" model='@("sliders-horizontal")' />Filtros
+            @if (Model.FilterCount > 0) { <span id="filterCount">@Model.FilterCount</span> }
+        </a>
+        }
+        else if (!string.IsNullOrEmpty(Model.Query.GetValueOrDefault(Model.SearchKey)))
+        {
+            var otherFilters = Model.Query.Where(pair => pair.Key != Model.SearchKey && pair.Value != "")
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            <a asp-action="Index" asp-all-route-data="otherFilters" class="button secondary">Limpiar búsqueda</a>
+        }
+    </div>
+</div>

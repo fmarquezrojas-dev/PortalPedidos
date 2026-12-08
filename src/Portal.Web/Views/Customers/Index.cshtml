@@ -9,6 +9,7 @@
 
 @{
     ViewData["Title"] = "Clientes";
+    var route = new Dictionary<string, string> { ["search"] = Model.Search ?? "", ["isActive"] = Model.IsActive?.ToString().ToLowerInvariant() ?? "" };
 
     bool canManagePortfolio =
         User.Identity?.IsAuthenticated == true &&
@@ -22,26 +23,44 @@
 }
 
 <div class="container-fluid py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">DIRECTORIO DE CLIENTES</p>
-            <h1 class="h3 mb-2">Clientes</h1>
+    <partial name="_Hero" model='@(("Directorio comercial", "Clientes", "Consulta los clientes sincronizados desde el ERP y su disponibilidad para pedidos.", "contact-round"))' />
 
-            <p class="text-muted mb-0">
-                Consulta los clientes sincronizados desde el ERP
-                y su disponibilidad para pedidos.
-            </p>
-        </div>
+    <partial name="_Metrics" model='@(new[] { ("Clientes registrados", Model.MatchingCount), ("Activos", Model.ActiveCount), ("Inactivos", Model.MatchingCount - Model.ActiveCount) })' />
+    <section class="register compact-list" aria-labelledby="list-title">
+        <partial name="_ListTools" model='@(new ListToolbar("Directorio de clientes", Model.MatchingCount, "Buscar cliente…", route))' />
+        <div class="tabwrap"><nav class="tabs" aria-label="Estado del cliente">
+            @foreach (var tab in new[] { ("", "Todos"), ("true", "Activos"), ("false", "Inactivos") })
+            { <a asp-action="Index" asp-route-search="@Model.Search" asp-route-isActive="@tab.Item1" class="tab" aria-current="@(route["isActive"] == tab.Item1 ? "page" : null)">@tab.Item2</a> }
+        </nav></div>
+            @if (Model.Items.Count == 0)
+            {
+                string message = Model.HasFilters ? "Prueba con otro nombre, código o estado."
+                    : Model.LastSuccessAtUtc.HasValue ? "El catálogo consultado no contiene clientes. Revisa los datos del ERP y la sincronización."
+                    : "Los clientes aparecerán después de sincronizar el catálogo del ERP.";
+                <partial name="_EmptyList" model='@(("No hay clientes para mostrar", message, Model.HasFilters))' />
+            }
+            else
+            {
+                <div class="tablebox"><table>
+                    <thead><tr><th scope="col">Cliente</th><th scope="col">Pedidos</th><th scope="col">Actualización · Perú</th><th scope="col">Estado</th><th class="action-col" scope="col"><span class="sr">Ficha</span></th></tr></thead>
+                    <tbody>@foreach (var customer in Model.Items)
+                    {
+                        <tr><td><div class="cell-main"><span class="cell-icon violet"><partial name="_Icon" model='@("contact-round")' /></span><div>
+                            <strong><a class="record-link" href="#cliente-@customer.Id" data-local-detail aria-haspopup="dialog">@customer.Name</a></strong>
+                            <small class="secondary-line">@customer.ExternalCode</small>
+                        </div></div></td>
+                        <td>@(customer.IsEligibleForOrders ? "Habilitado" : "No habilitado")</td>
+                        <td>@PortalDateTime.Format(customer.UpdatedAtUtc)</td>
+                        <td><span class="chip @(customer.IsActive ? "teal" : "gray")">@(customer.IsActive ? "Activo" : "Inactivo")</span></td>
+                        <td><a class="details" href="#cliente-@customer.Id" data-local-detail aria-haspopup="dialog" aria-label="Ver ficha de @customer.Name"><partial name="_Icon" model='@("chevron-right")' /></a></td></tr>
+                    }</tbody>
+                </table></div>
+            }
+        <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize, route))' />
+    </section>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
         <div class="d-flex flex-wrap gap-2">
-            @if (canCreateOrders)
-            {
-                <a asp-controller="Orders"
-                   asp-action="Create"
-                   class="btn btn-primary">
-                    Nuevo pedido
-                </a>
-            }
 
             @if (canManagePortfolio)
             {
@@ -121,269 +140,9 @@
         </div>
     }
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form asp-controller="Customers"
-                  asp-action="Index"
-                  method="get"
-                  class="row g-3 align-items-end mb-4">
-
-                <div class="col-lg-6">
-                    <label for="search" class="form-label">
-                        Código ERP o nombre del cliente
-                    </label>
-
-                    <input id="search"
-                           name="search"
-                           value="@Model.Search"
-                           maxlength="100"
-                           class="form-control"
-                           placeholder="Ejemplo: C001 o parte del nombre" />
-                </div>
-
-                <div class="col-lg-3">
-                    <label for="isActive" class="form-label">
-                        Estado
-                    </label>
-
-                    <select id="isActive"
-                            name="isActive"
-                            class="form-select">
-                        @if (!Model.IsActive.HasValue)
-                        {
-                            <option value="" selected>
-                                Todos
-                            </option>
-                        }
-                        else
-                        {
-                            <option value="">
-                                Todos
-                            </option>
-                        }
-
-                        @if (Model.IsActive == true)
-                        {
-                            <option value="true" selected>
-                                Activos
-                            </option>
-                        }
-                        else
-                        {
-                            <option value="true">
-                                Activos
-                            </option>
-                        }
-
-                        @if (Model.IsActive == false)
-                        {
-                            <option value="false" selected>
-                                Inactivos
-                            </option>
-                        }
-                        else
-                        {
-                            <option value="false">
-                                Inactivos
-                            </option>
-                        }
-                    </select>
-                </div>
-
-                <div class="col-lg-3 d-flex gap-2">
-                    <button type="submit"
-                            class="btn btn-primary">
-                        Buscar
-                    </button>
-
-                    <a asp-controller="Customers"
-                       asp-action="Index"
-                       class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
-                </div>
-            </form>
-
-            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-                <span class="text-muted">
-                    Clientes encontrados: @Model.TotalCount
-                </span>
-
-                <span class="small text-muted">
-                    @Model.PageSize registros por página
-                </span>
-            </div>
-
-            @if (Model.Items.Count == 0)
-            {
-                <div class="border rounded text-center p-5">
-                    <h2 class="h5">
-                        No hay clientes para mostrar
-                    </h2>
-
-                    @if (Model.HasFilters)
-                    {
-                        <p class="text-muted mb-0">
-                            Prueba con otro nombre, código o estado.
-                        </p>
-                    }
-                    else if (!Model.LastSuccessAtUtc.HasValue)
-                    {
-                        <p class="text-muted mb-0">
-                            Los clientes aparecerán después
-                            de sincronizar el catálogo del ERP.
-                        </p>
-                    }
-                    else
-                    {
-                        <p class="text-muted mb-0">
-                            El catálogo consultado no contiene clientes.
-                            Revisa los datos del ERP y la sincronización.
-                        </p>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <caption class="visually-hidden">
-                            Clientes del catálogo, estado y disponibilidad
-                            para pedidos.
-                        </caption>
-
-                        <thead>
-                            <tr>
-                                <th scope="col">
-                                    Código ERP
-                                </th>
-
-                                <th scope="col">
-                                    Cliente
-                                </th>
-
-                                <th scope="col">
-                                    Estado
-                                </th>
-
-                                <th scope="col">
-                                    Disponibilidad para pedidos
-                                </th>
-
-                                <th scope="col">
-                                    Actualización · Perú
-                                </th>
-
-                                @if (canCreateOrders)
-                                {
-                                    <th scope="col" class="text-end">
-                                        Pedido
-                                    </th>
-                                }
-
-                                @if (canManagePortfolio)
-                                {
-                                    <th scope="col" class="text-end">
-                                        Gestión comercial
-                                    </th>
-                                }
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach (var customer in Model.Items)
-                            {
-                                <tr>
-                                    <td class="fw-semibold text-nowrap">
-                                        @customer.ExternalCode
-                                    </td>
-
-                                    <td>
-                                        @customer.Name
-                                    </td>
-
-                                    <td>
-                                        @if (customer.IsActive)
-                                        {
-                                            <span class="badge bg-success">
-                                                Activo
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">
-                                                Inactivo
-                                            </span>
-                                        }
-                                    </td>
-
-                                    <td>
-                                        @if (customer.IsEligibleForOrders)
-                                        {
-                                            <span class="badge bg-success">
-                                                Habilitado
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">
-                                                No habilitado
-                                            </span>
-
-                                            <div class="small text-muted mt-1">
-                                                @(string.IsNullOrWhiteSpace(
-                                                    customer.EligibilityMessage)
-                                                    ? "El cliente no está disponible para pedidos."
-                                                    : customer.EligibilityMessage)
-                                            </div>
-                                        }
-                                    </td>
-
-                                    <td class="text-nowrap">
-                                        @PortalDateTime.Format(
-                                            customer.UpdatedAtUtc)
-                                    </td>
-
-                                    @if (canCreateOrders)
-                                    {
-                                        <td class="text-end">
-                                            @if (customer.IsEligibleForOrders)
-                                            {
-                                                <a asp-controller="Orders"
-                                                   asp-action="Create"
-                                                   asp-route-customerId="@customer.Id"
-                                                   class="btn btn-sm btn-primary text-nowrap"
-                                                   aria-label="@($"Crear pedido para {customer.Name}")">
-                                                    Nuevo pedido
-                                                </a>
-                                            }
-                                            else
-                                            {
-                                                <span class="small text-muted">
-                                                    No disponible
-                                                </span>
-                                            }
-                                        </td>
-                                    }
-
-                                    @if (canManagePortfolio)
-                                    {
-                                        <td class="text-end">
-                                            <a asp-controller="CustomerPortfolio"
-                                               asp-action="Details"
-                                               asp-route-id="@customer.Id"
-                                               class="btn btn-sm btn-outline-primary"
-                                               aria-label="@($"Gestionar responsable comercial de {customer.Name}")">
-                                                Responsable comercial
-                                            </a>
-                                        </td>
-                                    }
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-
+    @if (Model.Items.Count > 0)
+    {
+        <div class="card card-body">
                 <p class="small text-muted mb-0">
                     La disponibilidad corresponde al catálogo consultado.
                     Crear, editar, copiar y enviar pedidos vuelve a validar
@@ -406,54 +165,34 @@
                         un nuevo responsable, el cliente debe estar activo.
                     </p>
                 }
-            }
-
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
-                <div class="text-muted">
-                    <div>
-                        Página @Model.PageNumber de @Model.TotalPages
-                    </div>
-
-                    @if (Model.Items.Count > 0)
-                    {
-                        <div class="small">
-                            Mostrando @Model.FirstItemNumber
-                            a @Model.LastItemNumber
-                            de @Model.TotalCount
-                        </div>
-                    }
-                </div>
-
-                <nav aria-label="Paginación de clientes">
-                    <div class="d-flex gap-2">
-                        @if (Model.HasPreviousPage)
-                        {
-                            <a asp-controller="Customers"
-                               asp-action="Index"
-                               asp-route-search="@Model.Search"
-                               asp-route-isActive="@Model.IsActive"
-                               asp-route-pageNumber="@(Model.PageNumber - 1)"
-                               class="btn btn-outline-primary"
-                               rel="prev">
-                                Anterior
-                            </a>
-                        }
-
-                        @if (Model.HasNextPage)
-                        {
-                            <a asp-controller="Customers"
-                               asp-action="Index"
-                               asp-route-search="@Model.Search"
-                               asp-route-isActive="@Model.IsActive"
-                               asp-route-pageNumber="@(Model.PageNumber + 1)"
-                               class="btn btn-outline-primary"
-                               rel="next">
-                                Siguiente
-                            </a>
-                        }
-                    </div>
-                </nav>
-            </div>
         </div>
-    </div>
+    }
 </div>
+@foreach (var customer in Model.Items)
+{
+    <section id="cliente-@customer.Id" class="local-detail register panel-body">
+        <div class="detail-icon violet"><partial name="_Icon" model='@("contact-round")' /></div>
+        <h2 data-panel-heading tabindex="-1">@customer.Name</h2>
+        <dl class="info"><dt>Código ERP</dt><dd>@customer.ExternalCode</dd></dl>
+        <dl class="info"><dt>Estado</dt><dd>@(customer.IsActive ? "Activo" : "Inactivo")</dd></dl>
+        <dl class="info"><dt>Disponibilidad para pedidos</dt><dd>@(customer.IsEligibleForOrders ? "Habilitado" : "No habilitado")</dd></dl>
+        @if (!customer.IsEligibleForOrders) { <p>@(customer.EligibilityMessage ?? "El cliente no está disponible para pedidos.")</p> }
+        <dl class="info"><dt>Actualización · Perú</dt><dd>@PortalDateTime.Format(customer.UpdatedAtUtc)</dd></dl>
+        <div class="module-actions">
+            @if (canCreateOrders && customer.IsEligibleForOrders)
+            { <a class="button primary" asp-controller="Orders" asp-action="Create" asp-route-customerId="@customer.Id">Nuevo pedido</a> }
+            @if (canManagePortfolio)
+            { <a class="button secondary" asp-controller="CustomerPortfolio" asp-action="Details" asp-route-id="@customer.Id">Responsable comercial</a> }
+            <a href="#list-title" class="button secondary inline-back">Volver al directorio</a>
+        </div>
+    </section>
+}
+<section id="advanced" class="filter-panel register panel-body">
+    <h2 tabindex="-1" data-panel-heading>Filtros de búsqueda</h2>
+    <form asp-action="Index" method="get"><div class="fields">
+        <label class="field full">Búsqueda<input type="search" name="search" maxlength="100" value="@Model.Search" /></label>
+        <label class="field full">Estado<select name="isActive"><option value="">Todos</option><option value="true" selected="@(Model.IsActive == true)">Activos</option><option value="false" selected="@(Model.IsActive == false)">Inactivos</option></select></label>
+    </div><div class="form-actions"><a asp-action="Index" class="button textbtn">Limpiar</a><button class="button primary" type="submit">Aplicar filtros</button></div></form>
+</section>
+<partial name="_Drawer" />
+@section Scripts { <script src="~/js/list-drawer.js" asp-append-version="true"></script> }

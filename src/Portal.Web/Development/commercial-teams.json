@@ -1,0 +1,47 @@
+[
+  {
+    "region": "costa",
+    "name": "Distribución Costa Norte",
+    "supervisor": "litoral",
+    "members": [
+      "vendedor",
+      "rev.costa.b"
+    ]
+  },
+  {
+    "region": "sierra",
+    "name": "Ferreterías de la Sierra",
+    "supervisor": "andes",
+    "members": [
+      "rev.sierra.a",
+      "rev.sierra.b"
+    ]
+  },
+  {
+    "region": "sur",
+    "name": "Proyectos del Sur",
+    "supervisor": "andes",
+    "members": [
+      "rev.sur.a",
+      "rev.sur.b"
+    ]
+  },
+  {
+    "region": "oriente",
+    "name": "Mayoristas de Oriente",
+    "supervisor": "litoral",
+    "members": [
+      "rev.oriente.a",
+      "rev.oriente.b"
+    ]
+  },
+  {
+    "region": "centro",
+    "name": "Ventas del Valle Central",
+    "supervisor": "andes",
+    "members": [
+      "rev.centro.a",
+      "rev.centro.b"
+    ]
+  }
+]

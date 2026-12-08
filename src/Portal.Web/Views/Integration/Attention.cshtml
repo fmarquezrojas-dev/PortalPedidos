@@ -1,0 +1,124 @@
+@model Portal.Application.DTOs.Integration.OperationalAttention
+@using Portal.Application.DTOs.Integration
+@using Portal.Domain.Enums
+@using Portal.Web.Formatting
+@{
+    ViewData["Title"] = "Atención operativa";
+}
+<div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Integraciones ERP", "Atención operativa", "Revisa las operaciones pendientes y su próxima comprobación.", "cable"))' />
+
+    @if (Model is null)
+    {
+        <div class="alert alert-danger" role="alert">No se pudo consultar la bandeja.
+            <a href="" class="alert-link">Volver a consultar</a>
+        </div>
+        <a asp-action="Index" class="button secondary">Monitor completo e historial</a>
+    }
+    else
+    {
+        var listUrl = Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Context.Request);
+        var route = new Dictionary<string, string> { ["category"] = Model.Category?.ToString() ?? "", ["orderNumber"] = Model.OrderNumber?.ToString() ?? "" };
+        var catalog = Model.Catalog;
+        var catalogStatus = catalog?.LastSuccessAtUtc == null || catalog.CurrentVersion <= 0
+            ? "Primera sincronización pendiente"
+            : catalog.IsFreshForSubmission(Model.AsOfUtc) ? "Vigente" : "Fuera de vigencia";
+        <partial name="_Metrics" model='@(new[] { ("Operaciones abiertas", Model.Counts.Values.Sum()), ("Resultado por confirmar", Model.Counts.GetValueOrDefault(AttentionCategory.Uncertain)), ("Requieren revisión", Model.Counts.GetValueOrDefault(AttentionCategory.Review)) })' />
+        <section aria-labelledby="list-heading" class="register mb-4">
+            <div class="table-tools">
+                <div class="list-heading"><h2 id="list-heading">@(Model.Category.HasValue ? OperationalAttentionDisplay.Label(Model.Category.Value) : "Operaciones abiertas")
+                    <span class="total-pill">@Model.TotalCount</span></h2></div>
+                <div class="tools attention-tools">
+                    <form asp-action="Attention" method="get" class="search" role="search">
+                        <input type="hidden" name="category" value="@Model.Category" />
+                        <button aria-label="Buscar por número de pedido"><partial name="_Icon" model='@("search")' /></button>
+                        <input id="orderNumber" name="orderNumber" type="number" min="1" value="@Model.OrderNumber" placeholder="Número de pedido…" aria-label="Número de pedido" />
+                    </form>
+                    @if (Model.Category.HasValue || Model.OrderNumber.HasValue) { <a asp-action="Attention" class="button secondary">Limpiar filtros</a> }
+                    <a asp-action="Index" class="button secondary">Monitor completo e historial</a>
+                </div>
+            </div>
+            <div class="tabwrap"><nav aria-label="Filtrar por prioridad" class="tabs">
+                <a asp-action="Attention" asp-route-orderNumber="@Model.OrderNumber" aria-current="@(Model.Category == null ? "page" : null)" class="tab">Todas</a>
+                @foreach (var category in Enum.GetValues<AttentionCategory>())
+                {
+                    <a asp-action="Attention" asp-route-category="@category" asp-route-orderNumber="@Model.OrderNumber" aria-current="@(Model.Category == category ? "page" : null)" class="tab">
+                        @OperationalAttentionDisplay.Label(category) <span class="total-pill">@Model.Counts.GetValueOrDefault(category)</span>
+                    </a>
+                }
+            </nav></div>
+            <div>
+                <p class="small text-muted px-3 py-2">Consultado el @PortalDateTime.Format(Model.AsOfUtc) · Hora de Perú</p>
+                @if (Model.Items.Count == 0)
+                {
+                    bool filtered = Model.Category.HasValue || Model.OrderNumber.HasValue;
+                    <partial name="_EmptyList" model='@((filtered ? "No hay operaciones pendientes con estos filtros." : "No hay operaciones pendientes.", (string?)null, filtered))' />
+                }
+                else
+                {
+                    <div class="tablebox table-responsive">
+                        <table class="attention-table">
+                            <thead><tr>
+                                <th>Pedido / cliente</th><th>Situación y acción</th><th>Tiempo en cola</th>
+                                <th>Último intento</th><th>Próxima comprobación</th><th>Referencia ERP</th>
+                            </tr></thead>
+                            <tbody>
+                            @foreach (var item in Model.Items)
+                            {
+                                var returnUrl = $"{listUrl}#envio-{item.MessageId}";
+                                <tr id="envio-@item.MessageId">
+                                    <td><div class="cell-main"><div><strong><a class="record-link" asp-action="Details" asp-route-id="@item.MessageId" asp-route-returnUrl="@returnUrl">Pedido #@item.PublicNumber</a></strong>
+                                        <small class="secondary-line">@item.CustomerName</small>@if (item.DevelopmentScenario != null) { <small class="secondary-line">Demo · @item.DevelopmentScenario · envío en pausa</small> }</div></div></td>
+                                    <td><strong>@OperationalAttentionDisplay.Label(item.Category)</strong>
+                                        <div>@OperationalAttentionDisplay.Guidance(item, Model.AsOfUtc)</div>
+                                        @if (item.Category == AttentionCategory.Review && item.CompletedAtUtc.HasValue)
+                                        {
+                                            <small class="d-block">Procesamiento detenido · @PortalDateTime.Age(item.CompletedAtUtc, Model.AsOfUtc)</small>
+                                        }
+                                        @if (item.LastErrorCode != null)
+                                        {
+                                            <small>Último código · @item.LastErrorCode</small>
+                                        }
+                                    </td>
+                                    <td>@PortalDateTime.Age(item.CreatedAtUtc, Model.AsOfUtc)
+                                        <small class="d-block">@PortalDateTime.Format(item.CreatedAtUtc)</small></td>
+                                    <td>@PortalDateTime.Format(item.LastAttemptAtUtc)</td>
+                                    <td>
+                                        @if (IntegrationStatusDisplay.HasScheduledWork(item.Status))
+                                        {
+                                            @PortalDateTime.Format(item.NextAttemptAtUtc)
+                                        }
+                                        else if (item.Status == IntegrationStatus.Processing && item.LeaseUntilUtc.HasValue)
+                                        {
+                                            <span>Fin del plazo · @PortalDateTime.Format(item.LeaseUntilUtc)</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Sin programar</span>
+                                        }
+                                    </td>
+                                    <td>@(item.ExternalOrderId ?? "Sin referencia")</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, null, route))' />
+            </div>
+        </section>
+        <section aria-labelledby="catalog-heading" class="card">
+            <div class="card-body">
+                <h2 id="catalog-heading" class="h5">Catálogo global · @catalogStatus</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Última sincronización correcta</dt><dd class="col-sm-8">@PortalDateTime.Format(catalog?.LastSuccessAtUtc)</dd>
+                    <dt class="col-sm-4">Antigüedad</dt>
+                    <dd class="col-sm-8">@(catalog?.LastSuccessAtUtc > Model.AsOfUtc ?
+                        "La fecha registrada está adelantada" : PortalDateTime.Age(catalog?.LastSuccessAtUtc, Model.AsOfUtc))</dd>
+                    <dt class="col-sm-4">Versión</dt><dd class="col-sm-8">@(catalog?.CurrentVersion.ToString() ?? "Sin registro")</dd>
+                    <dt class="col-sm-4">Último código de error</dt><dd class="col-sm-8">@(catalog?.LastErrorCode ?? "Sin registro")</dd>
+                </dl>
+            </div>
+        </section>
+    }
+</div>

@@ -1,50 +1,105 @@
 @model Portal.Application.DTOs.Audit.AuditPageDto
 @using System.Globalization
+@using Portal.Application.DTOs.Audit
 @using Portal.Web.Formatting
 @{
     ViewData["Title"] = "Auditoría";
     var f = Model.Filters;
-    var route = new Dictionary<string, string>
-    {
+    var route = new Dictionary<string, string> {
         ["search"] = f.Search ?? "", ["module"] = f.Module ?? "", ["eventCode"] = f.EventCode ?? "",
-        ["actorType"] = f.ActorType ?? "", ["from"] = f.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-        ["to"] = f.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", ["correlationId"] = f.CorrelationId?.ToString() ?? ""
+        ["actorType"] = f.ActorType ?? "", ["actorUserId"] = f.ActorUserId ?? "",
+        ["from"] = f.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+        ["to"] = f.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+        ["correlationId"] = f.CorrelationId?.ToString() ?? "", ["result"] = f.Result ?? ""
     };
+    var advanced = route.Where(pair => pair.Key is not ("search" or "result") && pair.Value != "").ToArray();
+    var listUrl = Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Context.Request);
+    string With(string key, string value) => Url.Action("Index", new Microsoft.AspNetCore.Routing.RouteValueDictionary(
+        route.ToDictionary(pair => pair.Key, pair => (object?)(pair.Key == key ? value : pair.Value))))!;
+    var tabs = new[] { ("", "Todos"), ("Completed", "Correctos"), ("Pending", "Pendientes"), ("Error", "Errores") };
 }
-<div>
-    <div class="page-heading"><p class="section-kicker">TRAZABILIDAD</p><h1>Auditoría del portal</h1><p class="text-muted mb-0">Revisa las operaciones registradas por las personas y los procesos automáticos.</p></div>
-    <div class="card"><div class="card-body">
-        <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
-        <form asp-controller="Audit" asp-action="Index" method="get" class="row g-3 mb-4">
-            <div class="col-lg-6"><label for="search" class="form-label">Correo, código de evento o identificador</label><input id="search" name="search" value="@f.Search" maxlength="100" class="form-control" placeholder="Busca por correo o referencia…" /></div>
-            <div class="col-md-6 col-lg-3"><label for="from" class="form-label">Desde · Perú</label><input type="date" id="from" name="from" value="@route["from"]" max="9998-12-31" class="form-control" /></div>
-            <div class="col-md-6 col-lg-3"><label for="to" class="form-label">Hasta · Perú</label><input type="date" id="to" name="to" value="@route["to"]" max="9998-12-31" class="form-control" /></div>
-            <div class="col-md-4"><label for="module" class="form-label">Módulo</label><select name="module" id="module" class="form-select"><option value="">Todos los módulos</option>
-                @foreach (var option in new[] { ("Order", "Pedidos"), ("Integration", "Integraciones"), ("CustomerPortfolio", "Cartera"), ("SalesTeam", "Equipos"), ("User", "Usuarios") }) { <option value="@option.Item1" selected="@(f.Module == option.Item1)">@option.Item2</option> }
-            </select></div>
-            <div class="col-md-4"><label for="actorType" class="form-label">Responsable</label><select id="actorType" name="actorType" class="form-select"><option value="">Todos</option><option value="User" selected="@(f.ActorType == "User")">Usuario</option><option value="System" selected="@(f.ActorType == "System")">Proceso automático</option></select></div>
-            <div class="col-md-4"><label for="eventCode" class="form-label">Acción</label><select id="eventCode" name="eventCode" class="form-select"><option value="">Todas las acciones</option>
-                @foreach (var option in AuditDisplay.Actions.OrderBy(item => item.Value)) { <option value="@option.Key" selected="@(f.EventCode == option.Key)">@option.Value</option> }
-                @if (!string.IsNullOrEmpty(f.EventCode) && !AuditDisplay.Actions.ContainsKey(f.EventCode)) { <option value="@f.EventCode" selected>@f.EventCode</option> }
-            </select></div>
-            <div class="col-lg-8"><label for="correlationId" class="form-label">Referencia de seguimiento (opcional)</label><input id="correlationId" name="correlationId" value="@f.CorrelationId" class="form-control" maxlength="36" placeholder="GUID del proceso que necesitas revisar" /></div>
-            <div class="col-lg-4 d-flex flex-wrap align-items-end gap-2"><button class="btn btn-primary" type="submit">Aplicar filtros</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a></div>
-        </form>
-        <div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><span class="small text-muted">@Model.TotalCount eventos encontrados</span><span class="small text-muted">Registro de consulta · Fechas en hora de Perú</span></div>
-        @if (Model.Items.Count == 0) { <div class="text-center border rounded p-5"><h2 class="h5">No hay eventos con estos filtros</h2><p class="text-muted mb-0">Amplía el rango de fechas o prueba con otra acción.</p></div> }
-        else
-        {
-            <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th scope="col">Fecha · Perú</th><th scope="col">Responsable</th><th scope="col">Operación</th><th scope="col">Registro afectado</th><th scope="col" class="text-end">Detalle</th></tr></thead><tbody>
-                @foreach (var item in Model.Items)
+<partial name="_Hero" model='@(("Trazabilidad", "Auditoría del portal", "Consulta las operaciones de tu equipo y los procesos automáticos.", "scan-line"))' />
+<div class="stats">
+    @foreach (var metric in new[] {
+        ("Eventos registrados", Model.MatchingCount, "layers", "blue"),
+        ("Eventos automáticos", Model.AutomaticCount, "bot", "teal"),
+        ("Requieren revisión", Model.ReviewCount, "circle-alert", "orange") })
+    {
+        var series = Model.Recent.Select(sample => metric.Item3 switch {
+            "bot" => sample.ActorType == "System", "circle-alert" => AuditActions.Result(sample.Action) is "Pending" or "Error", _ => true }).ToArray();
+        int maximum = Math.Max(1, series.Count(value => value)), running = 0;
+        <div class="stat metric-@metric.Item4"><div class="stat-label"><partial name="_Icon" model="metric.Item3" />@metric.Item1</div><strong class="stat-value">@metric.Item2</strong>
+            @if (series.Length > 0)
+            {
+                <div class="mini" role="img" aria-label="Acumulado de @metric.Item1.ToLowerInvariant() en los últimos @series.Length eventos">
+                @foreach (var match in series)
                 {
-                    string actor = item.ActorType == "System" ? "Proceso automático" : item.ActorEmail ?? item.ActorUserId ?? "Usuario no disponible";
-                    <tr><td class="text-nowrap">@PortalDateTime.Format(item.OccurredAtUtc)</td><td class="text-break"><div>@actor</div><small class="text-muted">@AuditDisplay.Actor(item.ActorType)</small></td><td><span class="badge @AuditDisplay.Badge(item.Action)">@AuditDisplay.Action(item.Action)</span></td><td><div>@AuditDisplay.Entity(item.EntityType)</div><small class="text-muted text-break">@item.EntityId</small></td><td class="text-end"><a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary" aria-label="Ver evento @item.Id">Ver detalle</a></td></tr>
+                    if (match) { running++; }
+                    <i style="height:@(Math.Max(7, Math.Round(100d * running / maximum)))%;--op:@((running == 0 ? .16 : .4 + .6 * running / maximum).ToString("F2", CultureInfo.InvariantCulture))"></i>
                 }
-            </tbody></table></div>
-        }
-        <nav aria-label="Páginas de auditoría" class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4"><span class="small text-muted">Página @Model.PageNumber de @Model.TotalPages</span><div class="d-flex gap-2">
-            @if (Model.HasPreviousPage) { <a asp-action="Index" asp-all-route-data="@route" asp-route-pageNumber="@(Model.PageNumber - 1)" class="btn btn-outline-secondary">Anterior</a> }
-            @if (Model.HasNextPage) { <a asp-action="Index" asp-all-route-data="@route" asp-route-pageNumber="@(Model.PageNumber + 1)" class="btn btn-outline-secondary">Siguiente</a> }
-        </div></nav>
-    </div></div>
+                </div>
+            }
+        </div>
+    }
 </div>
+<section class="register compact-list" aria-labelledby="list-title">
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <partial name="_ListTools" model='@(new ListToolbar("Registro de eventos", Model.MatchingCount, "Buscar evento…", route))' />
+    <div class="tabwrap"><nav class="tabs" aria-label="Resultado del evento">
+        @foreach (var tab in tabs) { <a class="tab" href="@With("result", tab.Item1)" aria-current="@(route["result"] == tab.Item1 ? "page" : null)">@tab.Item2</a> }
+    </nav><span class="zone"><partial name="_Icon" model='@("clock-3")' />Hora de Perú</span></div>
+    <div id="applied">@foreach (var pair in advanced)
+    {
+        var label = pair.Key switch { "eventCode" => AuditDisplay.Action(pair.Value), "module" => AuditDisplay.Module(pair.Value),
+            "actorUserId" => Model.Actors.FirstOrDefault(actor => actor.Id == pair.Value)?.Label ?? pair.Value,
+            "actorType" => AuditDisplay.Actor(pair.Value), "from" => "Desde " + pair.Value, "to" => "Hasta " + pair.Value, _ => pair.Value };
+        <a class="active-filter" href="@With(pair.Key, "")" aria-label="Quitar filtro @label">@label ×</a>
+    }</div>
+    @if (Model.Items.Count == 0)
+    {
+        bool filtered = !ViewData.ModelState.IsValid || route.Values.Any(value => !string.IsNullOrEmpty(value));
+        <partial name="_EmptyList" model='@(("Sin resultados", filtered ? "Prueba otra búsqueda o ajusta los filtros." : "Los eventos registrados aparecerán aquí.", filtered))' />
+    }
+    else
+    {
+        <div class="tablebox"><table><thead><tr><th scope="col">Operación</th><th scope="col">Responsable</th><th scope="col">Fecha y hora</th><th scope="col">Estado</th><th class="action-col" scope="col"><span class="sr">Detalle</span></th></tr></thead>
+        <tbody>@foreach (var item in Model.Items)
+        {
+            var style = AuditDisplay.Appearance(item.Action);
+            var actor = item.ActorType == "System" ? "Proceso automático" : item.ActorEmail ?? item.ActorUserId ?? "Sin usuario asociado";
+            var timestamp = PortalDateTime.ListTimestamp(item.OccurredAtUtc);
+            <tr id="evento-@item.Id"><td><div class="cell-main"><span class="cell-icon @(style.Tone == "teal" ? "blue" : style.Tone)"><partial name="_Icon" model="style.Icon" /></span><div>
+                <strong><a asp-action="Details" asp-route-id="@item.Id" asp-route-returnUrl="@($"{listUrl}#evento-{item.Id}")" class="record-link" data-event aria-haspopup="dialog">@AuditDisplay.Action(item.Action)</a></strong>
+                <small class="secondary-line">@AuditDisplay.Module(item.Action) · #@item.Id</small>
+            </div></div></td>
+            <td><div class="person"><span class="avatar @(item.ActorType == "System" ? "robot" : "human")" aria-hidden="true">
+                @if (item.ActorType == "System") { <partial name="_Icon" model='@("bot")' /> } else { @actor.FirstOrDefault().ToString().ToUpperInvariant() }
+            </span><span>@actor</span></div></td>
+            <td><div class="cell-text"><strong>@timestamp.Date</strong><small class="secondary-line">@timestamp.Time</small></div></td>
+            <td><span class="chip @style.Tone">@style.Label</span></td>
+            <td><a class="details" asp-action="Details" asp-route-id="@item.Id" asp-route-returnUrl="@($"{listUrl}#evento-{item.Id}")" data-event aria-haspopup="dialog" aria-label="Ver evento @item.Id"><partial name="_Icon" model='@("chevron-right")' /></a></td></tr>
+        }</tbody></table></div>
+    }
+    <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize, route))' />
+</section>
+<section id="advanced" class="filter-panel register panel-body">
+    <h2 tabindex="-1" data-panel-heading>Filtros de búsqueda</h2>
+    <form asp-action="Index" method="get">
+        <input type="hidden" name="result" value="@f.Result" />
+        <div class="fields">
+            <label class="field full">Correo, código de evento o referencia<input name="search" type="search" maxlength="100" value="@f.Search" placeholder="Buscar en el registro…" /></label>
+            <label class="field">Desde · Perú<input type="date" name="from" value="@route["from"]" max="9998-12-31" /></label>
+            <label class="field">Hasta · Perú<input type="date" name="to" value="@route["to"]" max="9998-12-31" /></label>
+            <label class="field">Módulo<select name="module"><option value="">Todos los módulos</option>@foreach (var option in AuditDisplay.Modules) { <option value="@option.Code" selected="@(f.Module == option.Code)">@option.Label</option> }</select></label>
+            <label class="field">Responsable<select name="responsible"><option value="">Todos</option><option value="User" selected="@(f.ActorType == "User" && f.ActorUserId == null)">Usuario</option><option value="System" selected="@(f.ActorType == "System" && f.ActorUserId == null)">Proceso automático</option>
+                @foreach (var actor in Model.Actors) { <option value="account:@actor.Id" selected="@(actor.Id == f.ActorUserId)">@actor.Label</option> }
+            </select></label>
+            <label class="field full">Acción<select name="eventCode"><option value="">Todas las acciones</option>@foreach (var code in AuditActions.Known.Keys.Union(Model.HistoricalActions).Append(f.EventCode ?? "").Where(code => code != "").Distinct().OrderBy(AuditDisplay.Action)) { <option value="@code" selected="@(code == f.EventCode)">@AuditDisplay.Action(code)</option> }
+            </select></label>
+            <label class="field full">Referencia de seguimiento<input name="correlationId" maxlength="36" value="@ViewContext.HttpContext.Request.Query["correlationId"]" placeholder="GUID completo del proceso" /></label>
+        </div>
+        <div class="form-actions"><a asp-action="Index" class="button textbtn">Limpiar</a><button class="button primary" type="submit">Aplicar filtros</button></div>
+    </form>
+</section>
+<partial name="_Drawer" />
+@section Scripts { <script src="~/js/list-drawer.js" asp-append-version="true"></script> }

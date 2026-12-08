@@ -2,6 +2,12 @@ namespace Portal.Web.Security;
 
 public static class AppPolicies
 {
+    public const string CompanyResults = "Dashboard.CompanyResults";
+    public const string ViewDirectory = "Customers.View";
+    public const string ViewIntegrations = "Integrations.View";
+    public const string ViewAllIntegrations = "Integrations.ViewAll";
+    public const string RecoverIntegrations = "Integrations.Recover";
+
     // Administración.
     public const string ViewUsers = "Users.View";
     public const string ManageUsers = "Users.Manage";

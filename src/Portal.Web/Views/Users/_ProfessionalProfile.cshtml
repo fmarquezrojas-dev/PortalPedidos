@@ -1,0 +1,99 @@
+@model Portal.Application.DTOs.Security.ManagedUserEditDto
+@using Portal.Web.Formatting
+@{
+    var active = Model.Assignments.Where(a => a.EndedAtUtc is null).ToList();
+    var available = Model.Positions.Where(p => active.All(a => a.PositionId != p.Id)).ToList();
+    var closed = Model.Assignments.Where(a => a.EndedAtUtc.HasValue).ToList();
+}
+<section class="card mb-4" aria-labelledby="profile-title">
+    <div class="card-body">
+        <h2 class="h5" id="profile-title">Perfil profesional</h2>
+        @if (active.Count == 0)
+        {
+            <p>Sin cargo asignado</p>
+        }
+        @foreach (var assignment in active)
+        {
+            var current = Model.Positions.Single(p => p.Id == assignment.PositionId);
+            <p class="mb-1"><strong>@current.Title</strong> · @current.Area</p>
+            <p>@current.Function</p>
+            <details class="mb-3">
+                <summary>Finalizar asignación de @current.Title</summary>
+                <form method="post" asp-action="EndPosition" asp-route-id="@Model.Id" asp-antiforgery="true" class="mt-2">
+                    <input type="hidden" name="expectedStamp" value="@Model.ConcurrencyStamp" />
+                    <input type="hidden" name="assignmentId" value="@assignment.Id" />
+                    <label for="reason-@assignment.Id">Motivo de finalización</label>
+                    <textarea id="reason-@assignment.Id" name="reason" class="form-control" required minlength="5" maxlength="300"></textarea>
+                    <button class="btn btn-outline-secondary mt-2" type="submit">Finalizar asignación</button>
+                </form>
+            </details>
+        }
+        <h3 class="h6">Equipos comerciales vigentes</h3>
+        @if (Model.Teams.Count == 0) { <p>Sin equipo asignado</p> }
+        else
+        {
+            <ul>
+                @foreach (var team in Model.Teams)
+                {
+                    <li><a asp-controller="Teams" asp-action="Details" asp-route-id="@team.Id">@team.Code · @team.Name</a>
+                        <span> · @(team.IsSupervisor ? "Supervisor" : "Miembro")</span></li>
+                }
+            </ul>
+        }
+        @if (Model.Termination is null && available.Count > 0)
+        {
+        <details>
+            <summary class="fw-semibold">Asignar cargo</summary>
+            <form method="post" asp-action="Position" asp-route-id="@Model.Id" asp-antiforgery="true" class="mt-3" data-busy-form>
+                <input type="hidden" name="expectedStamp" value="@Model.ConcurrencyStamp" />
+                <fieldset>
+                    <legend class="h6">Cargo y función por área</legend>
+                    @foreach (var position in available)
+                    {
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="selection" id="position-@position.Id"
+                                   value="@position.Id" required />
+                            <label class="form-check-label" for="position-@position.Id">
+                                <strong>@position.Title</strong> · @position.Area
+                                <span class="d-block text-muted">@position.Function</span>
+                            </label>
+                        </div>
+                    }
+                </fieldset>
+                <button type="submit" class="btn btn-primary mt-3" data-busy-button>Guardar cargo</button>
+            </form>
+        </details>
+        }
+        @if (closed.Count > 0)
+        {
+            <h3 class="h6 mt-3">Historial de asignaciones finalizadas</h3>
+            <ul>
+            @foreach (var assignment in closed)
+            {
+                <li><strong>@Model.Positions.Single(p => p.Id == assignment.PositionId).Title</strong>
+                    · Inicio: @PortalDateTime.Format(assignment.AssignedAtUtc)
+                    · Fin: @PortalDateTime.Format(assignment.EndedAtUtc) (Lima)
+                    · @assignment.EndedByEmail · @assignment.EndReason</li>
+            }
+            </ul>
+        }
+        @if (Model.Termination is { } termination)
+        {
+            <h3 class="h6 mt-3">Cese registrado</h3>
+            <p>@PortalDateTime.Format(termination.EffectiveAtUtc) (Lima) · @termination.RecordedByEmail · @termination.Reason</p>
+        }
+        else if (User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value != Model.Id)
+        {
+            <details class="mt-3">
+                <summary>Registrar cese</summary>
+                <p>El cese es efectivo al guardar. Cierra los cargos, las pertenencias a equipos y las asignaciones comerciales de esta instalación. La persona pierde el acceso al portal.</p>
+                <form method="post" asp-action="TerminateEmployment" asp-route-id="@Model.Id" asp-antiforgery="true">
+                    <input type="hidden" name="expectedStamp" value="@Model.ConcurrencyStamp" />
+                    <label for="termination-reason">Motivo del cese (solo administración)</label>
+                    <textarea id="termination-reason" name="reason" class="form-control" required minlength="5" maxlength="300"></textarea>
+                    <button class="btn btn-danger mt-2" type="submit">Registrar cese</button>
+                </form>
+            </details>
+        }
+    </div>
+</section>

@@ -45,6 +45,9 @@ public class OutboxMessageConfiguration
         });
 
         builder.HasKey(message => message.Id);
+        builder.Property(message => message.DevelopmentScenario).HasMaxLength(60);
+        builder.HasIndex(message => message.DevelopmentScenario).IsUnique()
+            .HasFilter("[DevelopmentScenario] IS NOT NULL");
 
         builder.HasIndex(message => message.OrderId)
             .IsUnique();

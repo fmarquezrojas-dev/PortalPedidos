@@ -1,0 +1,53 @@
+@using Portal.Application.DTOs.Customers
+@using Portal.Web.Formatting
+@model CommercialPortfolioPage
+@{
+    var route = new Dictionary<string, string> { ["search"] = Model.Search ?? "", ["filter"] = Model.Filter?.ToString() ?? "" };
+    ViewData["Title"] = Model.TeamView ? "Cartera del equipo" : "Mi cartera";
+    var listUrl = Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Context.Request);
+}
+<div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Gestión comercial", ViewData["Title"]!.ToString()!, "Consulta tus cuentas, titulares y suplencias vigentes.", "briefcase-business"))' />
+
+    <partial name="_Metrics" model='@(new[] { ("Titulares", Model.Holders), ("Suplencias vigentes", Model.Substitutes), ("Vencen en siete días", Model.Expiring) })' />
+    <section class="register" aria-label="Cuentas comerciales">
+    <partial name="_ListTools" model='@(new ListToolbar("Cuentas comerciales", Model.Total, "Buscar cliente…", route, HasFilters: false))' />
+    <div class="tabwrap"><nav aria-label="Responsabilidad" class="tabs">
+        <a asp-action="Index" asp-route-search="@Model.Search" class="tab" aria-current="@(Model.Filter == null ? "page" : null)">Todos</a>
+        @foreach (var item in new[] { (PortfolioFilter.Holder, "Titulares", Model.Holders),
+            (PortfolioFilter.Substitute, "Suplencias vigentes", Model.Substitutes),
+            (PortfolioFilter.Expiring, "Vencen en siete días", Model.Expiring) })
+        {
+            <a asp-action="Index" asp-route-search="@Model.Search" asp-route-filter="@item.Item1"
+               class="tab"
+               aria-current="@(Model.Filter == item.Item1 ? "page" : null)">@item.Item2 · @item.Item3</a>
+        }
+    </nav></div>
+    @if (Model.Total == 0)
+    {
+        bool filtered = Model.Filter.HasValue || !string.IsNullOrEmpty(Model.Search);
+        <partial name="_EmptyList" model='@((filtered ? "No hay clientes con estos filtros." : "No hay clientes en esta cartera.", (string?)null, filtered))' />
+    }
+    else
+    {
+        <div class="tablebox"><table><thead>
+            <tr><th scope="col">Cliente</th><th scope="col" class="list-secondary">@(Model.TeamView ? "Titular y equipo" : "Responsabilidad")</th><th scope="col">Cobertura temporal</th></tr>
+        </thead><tbody>
+        @foreach (var row in Model.Items)
+        {
+            var returnUrl = $"{listUrl}#cliente-{row.CustomerId}";
+            <tr id="cliente-@row.CustomerId"><td><partial name="_RecordName" model='@((row.Name, row.Code, "briefcase-business", "teal", Url.Action("Details", new { id = row.CustomerId, returnUrl })))' /></td>
+            <td class="list-secondary">@(Model.TeamView ? row.Holder : row.HolderId == Model.UserId ? "Titular" : "Suplente")<small class="secondary-line">@row.Team</small></td>
+            <td>@if (row.EndsAtUtc is DateTime end)
+            {
+                bool expiring = end <= Model.ExpiringUntilUtc;
+                <span class="chip @(expiring ? "orange" : "teal")">@(expiring ? "Próxima a vencer" : "Suplencia vigente")</span>
+                <small class="secondary-line">@row.Substitute · Hasta el @PortalDateTime.CoverageLastDay(end)</small>
+            }
+            else { <span class="chip gray">Sin suplencia vigente</span> }</td></tr>
+        }
+        </tbody></table></div>
+    }
+    <partial name="_ListPager" model='@(new ListPager(Model.Page, Model.Pages, Model.Total, null, route, "page"))' />
+    </section>
+</div>

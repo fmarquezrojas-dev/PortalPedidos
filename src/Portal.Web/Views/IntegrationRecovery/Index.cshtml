@@ -8,10 +8,9 @@
 }
 
 <div class="container py-4">
-    <p class="section-kicker">REVISIÓN OPERATIVA</p>
-            <h1 class="h3 mb-3">
-        Recuperar integración del pedido #@preview.PublicNumber
-    </h1>
+    <partial name="_Hero" model='@(("Revisión operativa", $"Recuperar integración del pedido #{preview.PublicNumber}", "", "refresh-cw"))' />
+
+
 
     <div asp-validation-summary="All"
          class="text-danger mb-3"
@@ -53,6 +52,7 @@
         <div class="d-flex flex-wrap gap-2">
             <a asp-controller="IntegrationRecovery"
                asp-action="Index"
+               asp-route-returnUrl="@Model.ReturnUrl"
                asp-route-id="@Model.MessageId"
                class="btn btn-outline-primary">
                 Recargar confirmación
@@ -60,6 +60,7 @@
 
             <a asp-controller="Integration"
                asp-action="Details"
+               asp-route-returnUrl="@Model.ReturnUrl"
                asp-route-id="@Model.MessageId"
                class="btn btn-outline-secondary">
                 Ver seguimiento
@@ -86,6 +87,7 @@
               method="post">
 
             <input asp-for="MessageId" type="hidden" />
+            <input asp-for="ReturnUrl" type="hidden" />
             <input asp-for="RowVersion" type="hidden" />
 
             <div class="mb-3">
@@ -122,6 +124,7 @@
 
                 <a asp-controller="Integration"
                    asp-action="Details"
+                   asp-route-returnUrl="@Model.ReturnUrl"
                    asp-route-id="@Model.MessageId"
                    class="btn btn-outline-secondary">
                     Volver sin recuperar

@@ -1,0 +1,30 @@
+{
+  "tables": {
+    "Customers": {
+      "rows": 510,
+      "digest": "18A9FFDA8C4B4165B9F3B054057E4C8A385C1AEA73CA27285D0E7126FDB4DFD1"
+    },
+    "CustomerAssignments": {
+      "rows": 23,
+      "digest": "D5715028053B95641258265C0DBF569C8A283A0E58F62870C8089C800450D1FA"
+    },
+    "SalesTeamMembers": {
+      "rows": 3,
+      "digest": "74E5EC5CBE15CA6A2C97D7136DD0F222AA7C82505748CB340C7AA71DAF9168B1"
+    },
+    "SalesOrders": {
+      "rows": 1,
+      "digest": "0819113042D0595E9581DB78CE71EE1BF7CF0B81DB391C27A7A8E4ECADA7DEF2"
+    },
+    "SalesOrderLines": {
+      "rows": 1,
+      "digest": "1A4231B862321D62B24192CF7BCC7F3AFC97F2DD2E6DF520BB9F820078EC3DFD"
+    }
+  },
+  "migrations": [
+    "20260928061835_InitialPortal",
+    "20261005191425_AddSalesTeams",
+    "20261005194129_AddSalesTeamToSalesOrders",
+    "20261008161359_AddCustomerAssignments"
+  ]
+}

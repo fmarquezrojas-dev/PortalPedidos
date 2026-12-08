@@ -17,6 +17,9 @@ public sealed class OrderListPageDto
     public IReadOnlyList<OrderListItemDto> Items { get; init; }
         = Array.Empty<OrderListItemDto>();
 
+    public int ConfirmedCount { get; init; }
+    public int MatchingCount { get; init; }
+    public int QueuedCount { get; init; }
     public int TotalCount { get; init; }
 
     public int PageNumber { get; init; } = 1;

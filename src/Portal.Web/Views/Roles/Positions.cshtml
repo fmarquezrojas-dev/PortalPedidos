@@ -1,0 +1,20 @@
+@model IReadOnlyList<Portal.Domain.Entities.ProfessionalPosition>
+@{ ViewData["Title"] = "Cargos y áreas"; }
+<div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Roles y permisos", "Cargos y áreas", "Política de acceso propuesta para desarrollo. Los roles se asignan por cuenta en Usuarios.", "key-round"))' />
+    <partial name="_RoleTabs" />
+    <section class="register"><div class="tablebox table-responsive" tabindex="0" role="region" aria-label="Matriz de cargos y áreas"><table class="position-directory">
+        <caption>@Model.Count cargos · Cada referencia de O*NET describe la función profesional. Las operaciones y el alcance corresponden a esta instalación.</caption>
+        <thead><tr><th>Cargo y área</th><th>Función</th><th>Perfil de acceso previsto</th><th>Operaciones permitidas</th><th>Alcance</th></tr></thead>
+        <tbody>@foreach (var p in Model) {
+            <tr><th scope="row">@p.Title<small class="secondary-line">@p.Area</small></th>
+                <td>@p.Function
+                    @if (p.OccupationCode != null) { <small class="secondary-line"><a href="https://www.onetonline.org/link/summary/@p.OccupationCode">O*NET @p.OccupationCode</a></small> }
+                </td>
+                <td>@(p.ExpectedRole ?? "Cuenta autenticada")</td><td>@p.Operations
+                    @if (p.Pending != null) { <small class="secondary-line"><strong>Pendiente</strong> · @p.Pending</small> }
+                </td><td>@p.Scope</td>
+            </tr>
+        }</tbody>
+    </table></div></section>
+</div>

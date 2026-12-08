@@ -20,16 +20,13 @@ public sealed class CustomerPortfolioListQuery : ICustomerPortfolioListQuery
 
     private readonly global::Portal.Infrastructure.Persistence.PortalDbContext _db;
     private readonly ICurrentUser _currentUser;
-    private readonly ICustomerEligibilityService _customerEligibility;
 
     public CustomerPortfolioListQuery(
         global::Portal.Infrastructure.Persistence.PortalDbContext db,
-        ICurrentUser currentUser,
-        ICustomerEligibilityService customerEligibility)
+        ICurrentUser currentUser)
     {
         _db = db;
         _currentUser = currentUser;
-        _customerEligibility = customerEligibility;
     }
 
     public async Task<CustomerPortfolioListPageDto> SearchAsync(
@@ -207,7 +204,15 @@ public sealed class CustomerPortfolioListQuery : ICustomerPortfolioListQuery
                 break;
         }
 
-        int totalCount = await query.CountAsync(cancellationToken);
+        var counts = await query.GroupBy(_ => 1)
+            .Select(group => new
+            {
+                Total = group.Count(),
+                Active = group.Count(item => item.Customer.IsActive),
+                Unassigned = group.Count(item => !item.HasAssignment)
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        int totalCount = counts?.Total ?? 0;
 
         int totalPages = Math.Max(
             1,
@@ -231,7 +236,8 @@ public sealed class CustomerPortfolioListQuery : ICustomerPortfolioListQuery
         {
             // La elegibilidad se evalúa sobre los clientes materializados.
             // No se introduce Evaluate dentro de una consulta SQL.
-            var eligibility = _customerEligibility.Evaluate(row.Customer);
+            var eligibility = row.Customer.IsActive
+                ? CustomerEligibilityResultDto.Eligible() : CustomerEligibilityResultDto.Inactive();
 
             var reviewReasons = new List<string>();
 
@@ -329,6 +335,8 @@ public sealed class CustomerPortfolioListQuery : ICustomerPortfolioListQuery
             },
 
             TotalCount = totalCount,
+            ActiveCustomers = counts?.Active ?? 0,
+            UnassignedCustomers = counts?.Unassigned ?? 0,
             PageNumber = currentPage,
             PageSize = PageSize,
             Items = items

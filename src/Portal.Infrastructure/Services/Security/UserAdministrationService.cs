@@ -20,9 +20,7 @@ public sealed class UserAdministrationService : IUserAdministrationService
     private readonly PortalDbContext _db;
     private readonly UserManager<ApplicationUser> _users;
     private readonly ICurrentUser _currentUser;
-    // Solo roles con funciones habilitadas. No habilitar Gerencia/Auditor por registrarlos.
-    private static readonly string[] Assignable =
-        { AppRoles.Admin, AppRoles.Seller, AppRoles.Operator, AppRoles.SalesSupervisor };
+    private static readonly IReadOnlyList<string> Assignable = AppRoles.All;
 
     public UserAdministrationService(PortalDbContext db, UserManager<ApplicationUser> users, ICurrentUser currentUser)
     { _db = db; _users = users; _currentUser = currentUser; }
@@ -47,11 +45,21 @@ public sealed class UserAdministrationService : IUserAdministrationService
         if (search?.Length > 100) throw new UserAdministrationException("La búsqueda no puede superar 100 caracteres.");
         var query = _db.Users.AsNoTracking();
         if (search is not null) query = query.Where(u => u.Email != null && u.Email.Contains(search));
-        if (isActive.HasValue) query = query.Where(u => u.IsActive == isActive.Value);
-        int count = await query.CountAsync(cancellationToken);
+        var counts = await query.GroupBy(user => user.IsActive)
+            .Select(group => new { Active = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Active, row => row.Count, cancellationToken);
+        int matchingCount = counts.Values.Sum();
+        int count = isActive.HasValue ? counts.GetValueOrDefault(isActive.Value) : matchingCount;
+        int adminCount = await (from user in query
+            join membership in _db.UserRoles on user.Id equals membership.UserId
+            join role in _db.Roles on membership.RoleId equals role.Id
+            where role.Name == AppRoles.Admin select user.Id).CountAsync(cancellationToken);
+        if (isActive.HasValue) query = query.Where(user => user.IsActive == isActive.Value);
         int page = Math.Clamp(pageNumber, 1, Math.Max(1, (int)Math.Ceiling(count / 20d)));
         var items = await query.OrderBy(u => u.Email).ThenBy(u => u.Id).Skip((page - 1) * 20).Take(20)
-            .Select(u => new ManagedUserItemDto { Id = u.Id, Email = u.Email ?? "", IsActive = u.IsActive, CreatedAtUtc = u.CreatedAtUtc })
+            .Select(u => new ManagedUserItemDto { Id = u.Id, Email = u.Email ?? "", IsActive = u.IsActive, CreatedAtUtc = u.CreatedAtUtc,
+                PositionArea = u.ProfessionalPosition == null ? null : u.ProfessionalPosition.Area,
+                PositionTitle = u.ProfessionalPosition == null ? null : u.ProfessionalPosition.Title })
             .ToListAsync(cancellationToken);
         var ids = items.Select(u => u.Id).ToArray();
         var assignments = await (from ur in _db.UserRoles.AsNoTracking()
@@ -59,7 +67,8 @@ public sealed class UserAdministrationService : IUserAdministrationService
             where ids.Contains(ur.UserId) select new { ur.UserId, r.Name }).ToListAsync(cancellationToken);
         foreach (var item in items) item.Roles = assignments.Where(r => r.UserId == item.Id && r.Name != null)
             .Select(r => r.Name!).OrderBy(r => r).ToArray();
-        return new ManagedUserPageDto { Search = search, IsActive = isActive, PageNumber = page, TotalCount = count, Items = items };
+        return new ManagedUserPageDto { Search = search, IsActive = isActive, PageNumber = page,
+            TotalCount = count, MatchingCount = matchingCount, ActiveCount = counts.GetValueOrDefault(true), AdminCount = adminCount, Items = items };
     }
 
     public async Task<IReadOnlyList<string>> GetAssignableRolesAsync(CancellationToken cancellationToken = default)
@@ -77,8 +86,145 @@ public sealed class UserAdministrationService : IUserAdministrationService
         var roles = await (from ur in _db.UserRoles.AsNoTracking()
             join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
             where ur.UserId == id && r.Name != null select r.Name!).ToListAsync(cancellationToken);
+        var positions = await _db.ProfessionalPositions.AsNoTracking().OrderBy(p => p.Area).ThenBy(p => p.Title)
+            .Select(p => new PositionOption(p.Id, p.Area, p.Title, p.Function)).ToListAsync(cancellationToken);
+        var teams = await _db.SalesTeams.AsNoTracking()
+            .Where(t => t.IsActive && (t.SupervisorUserId == id || _db.SalesTeamMembers.Any(m =>
+                m.SalesTeamId == t.Id && m.UserId == id && m.LeftAtUtc == null)))
+            .OrderBy(t => t.Code).Select(t => new UserTeam(t.Id, t.Code, t.Name, t.SupervisorUserId == id))
+            .ToListAsync(cancellationToken);
+        var assignments = await (from a in _db.PositionAssignments.AsNoTracking()
+            join author in _db.Users on a.EndedByUserId equals author.Id into authors
+            from author in authors.DefaultIfEmpty()
+            where a.UserId == id
+            orderby a.EndedAtUtc descending, a.AssignedAtUtc descending, a.Id
+            select new UserPositionAssignment(a.Id, a.PositionId, a.AssignedAtUtc, a.EndedAtUtc,
+                author.Email, a.EndReason)).ToListAsync(cancellationToken);
+        var termination = await (from t in _db.EmploymentTerminations.AsNoTracking()
+            join author in _db.Users on t.RecordedByUserId equals author.Id
+            where t.UserId == id
+            select new TerminationDetails(t.EffectiveAtUtc, author.Email ?? author.Id, t.Reason))
+            .SingleOrDefaultAsync(cancellationToken);
         return new ManagedUserEditDto { Id = id, Email = user.Email ?? "", IsActive = user.IsActive,
-            ConcurrencyStamp = user.ConcurrencyStamp ?? "", Roles = roles };
+            ConcurrencyStamp = user.ConcurrencyStamp ?? "", Roles = roles, PositionId = user.ProfessionalPositionId,
+            Positions = positions, Teams = teams, Assignments = assignments, Termination = termination };
+    }
+
+    public async Task<bool> SetPositionAsync(string id, string expectedStamp, int positionId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockAsync(cancellationToken);
+        string actor = await RequireAdminAsync(cancellationToken);
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
+        if (user is null) return false;
+        await RequireOngoingEmploymentAsync(id, cancellationToken);
+        if (await _db.PositionAssignments.AnyAsync(a => a.UserId == id && a.PositionId == positionId && a.EndedAtUtc == null, cancellationToken))
+            return true;
+        CheckStamp(user, expectedStamp);
+        if (!await _db.ProfessionalPositions.AnyAsync(p => p.Id == positionId, cancellationToken))
+            throw new UserAdministrationException("Selecciona un cargo del catálogo.");
+        var assignment = new PositionAssignment { UserId = id, PositionId = positionId,
+            AssignedAtUtc = DateTime.UtcNow, AssignedByUserId = actor };
+        _db.PositionAssignments.Add(assignment);
+        user.ProfessionalPositionId = positionId;
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        AddAudit(actor, id, "User.PositionUpdated", new { assignmentId = assignment.Id, positionId });
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> EndPositionAsync(string id, string expectedStamp, Guid assignmentId, string reason, CancellationToken ct = default)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await LockAsync(ct);
+        string actor = await RequireAdminAsync(ct);
+        var assignment = await _db.PositionAssignments.SingleOrDefaultAsync(a => a.Id == assignmentId && a.UserId == id, ct);
+        if (assignment is null) return false;
+        if (assignment.EndedAtUtc.HasValue) return true;
+        var user = await _db.Users.SingleAsync(u => u.Id == id, ct);
+        CheckStamp(user, expectedStamp);
+        assignment.EndReason = ValidateReason(reason);
+        assignment.EndedAtUtc = DateTime.UtcNow;
+        assignment.EndedByUserId = actor;
+        if (user.ProfessionalPositionId == assignment.PositionId)
+            user.ProfessionalPositionId = await _db.PositionAssignments
+                .Where(a => a.UserId == id && a.Id != assignmentId && a.EndedAtUtc == null)
+                .OrderByDescending(a => a.AssignedAtUtc).ThenBy(a => a.Id)
+                .Select(a => (int?)a.PositionId).FirstOrDefaultAsync(ct);
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        AddAudit(actor, id, "User.PositionEnded", new { assignmentId, assignment.PositionId, assignment.EndedAtUtc });
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> TerminateEmploymentAsync(string id, string expectedStamp, string reason, CancellationToken ct = default)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await LockAsync(ct);
+        string actor = await RequireAdminAsync(ct);
+        if (id == actor) throw new UserAdministrationException("No puedes registrar tu propio cese.");
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null) return false;
+        if (await _db.EmploymentTerminations.AnyAsync(t => t.UserId == id, ct)) return true;
+        CheckStamp(user, expectedStamp);
+        reason = ValidateReason(reason);
+        // Cartera y suplencias también bloquean SalesTeams al modificar sus relaciones.
+        await _db.Database.ExecuteSqlRawAsync("""
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource=N'PortalPedidos.SalesTeams',
+                @LockMode=N'Exclusive', @LockOwner=N'Transaction', @LockTimeout=5000;
+            IF @result < 0 THROW 51070, 'No se pudo bloquear la gestión de equipos.', 1;
+            """, ct);
+        DateTime now = DateTime.UtcNow;
+        _db.EmploymentTerminations.Add(new EmploymentTermination { UserId = id,
+            EffectiveAtUtc = now, RecordedByUserId = actor, Reason = reason });
+        const string closure = "Cierre por baja de la cuenta.";
+        await _db.PositionAssignments.Where(a => a.UserId == id && a.EndedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.EndedAtUtc, now)
+                .SetProperty(a => a.EndedByUserId, actor).SetProperty(a => a.EndReason, closure), ct);
+        var memberships = _db.SalesTeamMembers.Where(m => m.UserId == id);
+        var memberIds = memberships.Select(m => m.Id);
+        var portfolio = _db.CustomerAssignments.Where(a => memberIds.Contains(a.SalesTeamMemberId));
+        var assignmentIds = portfolio.Select(a => a.Id);
+        await _db.CustomerCoverages.Where(c => c.RevokedAtUtc == null && c.EndsAtUtc > now &&
+                (assignmentIds.Contains(c.AssignmentId) || memberIds.Contains(c.SubstituteMemberId)))
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.RevokedAtUtc, now)
+                .SetProperty(c => c.RevokedByUserId, actor).SetProperty(c => c.RevokeReason, closure), ct);
+        await portfolio.Where(a => a.EndedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.EndedAtUtc, now)
+                .SetProperty(a => a.EndedByUserId, actor).SetProperty(a => a.EndReason, closure), ct);
+        await memberships.Where(m => m.LeftAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LeftAtUtc, now), ct);
+        var teams = await _db.SalesTeams.Where(t => t.IsActive && t.SupervisorUserId == id).ToListAsync(ct);
+        foreach (var team in teams)
+        {
+            team.SupervisorUserId = null;
+            team.UpdatedAtUtc = now;
+        }
+        var roles = await _users.GetRolesAsync(user);
+        user.IsActive = false;
+        user.ProfessionalPositionId = null;
+        if (roles.Count > 0) Ensure(await _users.RemoveFromRolesAsync(user, roles));
+        Ensure(await _users.UpdateSecurityStampAsync(user));
+        AddAudit(actor, id, "User.EmploymentTerminated", new { effectiveAtUtc = now,
+            previousRoles = roles, supervisedTeamIds = teams.Select(t => t.Id) });
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
+    private static void CheckStamp(ApplicationUser user, string stamp)
+    {
+        if (string.IsNullOrWhiteSpace(stamp) || user.ConcurrencyStamp != stamp)
+            throw new UserAdministrationException("La cuenta cambió. Recarga la ficha antes de guardar.", true);
+    }
+
+    private async Task RequireOngoingEmploymentAsync(string id, CancellationToken ct)
+    {
+        if (await _db.EmploymentTerminations.AnyAsync(t => t.UserId == id, ct))
+            throw new UserAdministrationException("La cuenta tiene un cese registrado.", true);
     }
 
     public async Task<string> CreateAsync(CreateManagedUserRequest request, CancellationToken cancellationToken = default)
@@ -115,6 +261,7 @@ public sealed class UserAdministrationService : IUserAdministrationService
         string actor = await RequireAdminAsync(cancellationToken);
         var user = await _users.FindByIdAsync(request.Id);
         if (user is null) return false;
+        await RequireOngoingEmploymentAsync(user.Id, cancellationToken);
         if (!string.Equals(user.ConcurrencyStamp, request.ExpectedConcurrencyStamp, StringComparison.Ordinal))
             throw new UserAdministrationException("La cuenta cambió desde que abriste la ficha. Recarga antes de guardar.", true);
         var selected = await ValidateRolesAsync(request.Roles, cancellationToken);

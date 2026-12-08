@@ -1,0 +1,13 @@
+@model (string Context, string Title, string Description, string Icon)
+<section class="hero" aria-labelledby="page-title">
+    <div class="hero-text"><div class="context"><partial name="_Icon" model="Model.Icon" />@Model.Context</div>
+        <h1 id="page-title">@Model.Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.Description)) { <p>@Model.Description</p> }
+    </div>
+    <div class="hero-art" aria-hidden="true"><div class="grid-paper"></div><div class="orbit"></div><div class="orbit orbit-b"></div><div class="art-cross cross-one">+</div><div class="art-cross cross-two">+</div>
+        <div class="sheet-stack"><div class="sheet base"></div><div class="sheet middle"></div><div class="sheet top">
+            <div class="sheet-line"><i></i><b></b></div><div class="sheet-line"><i></i><b></b></div><div class="sheet-line"><i></i><b></b></div></div>
+            <div class="approval"><partial name="_Icon" model='@("check")' /></div>
+        </div>
+    </div>
+</section>

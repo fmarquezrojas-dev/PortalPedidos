@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <Compile Include="../Shared/DockerDemo.cs" Link="Hosting/DockerDemo.cs" />
+    <Compile Include="../Shared/LocalLauncher.cs" Link="Hosting/LocalLauncher.cs" />
   </ItemGroup>
 
   <ItemGroup>

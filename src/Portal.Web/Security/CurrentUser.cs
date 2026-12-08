@@ -21,8 +21,14 @@ public sealed class CurrentUser : ICurrentUser
         Principal?.FindFirst(
             ClaimTypes.NameIdentifier)?.Value;
 
+    public bool IsAdministrator => Principal?.IsInRole(Portal.Infrastructure.Identity.AppRoles.Admin) == true;
+
     public bool IsAuthenticated =>
         Principal?.Identity?.IsAuthenticated == true;
+
+    public bool CanViewIntegrations => PortalAuthorization.HasPermission(Principal, AppPolicies.ViewIntegrations);
+    public bool CanViewAllIntegrations => PortalAuthorization.HasPermission(Principal, AppPolicies.ViewAllIntegrations);
+    public bool CanViewCompanyResults => PortalAuthorization.HasPermission(Principal, AppPolicies.CompanyResults);
 
     public bool CanViewOrders =>
         PortalAuthorization.HasPermission(

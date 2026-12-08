@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Portal.Application.DTOs.Catalog;
 using Portal.Application.Interfaces.Catalog;
 
 namespace Portal.Web.Controllers;
@@ -24,7 +25,8 @@ public class CatalogController : Controller
     public async Task<IActionResult> Index(
         string? search,
         int pageNumber = 1,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CatalogAvailability? availability = null)
     {
         if (!ModelState.IsValid)
         {
@@ -43,7 +45,8 @@ public class CatalogController : Controller
             search,
             pageNumber,
             pageSize: 20,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            availability: availability);
 
         return View(model);
     }

@@ -14,19 +14,13 @@
 }
 
 <div class="container-fluid py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">GESTIÓN DE CARTERA</p>
-            <h1 class="h3 mb-1">Responsable comercial</h1>
+    <partial name="_Hero" model='@(("Gestión de cartera", "Responsable comercial", "Administra la asignación de este cliente a un vendedor.", "briefcase-business"))' />
 
-            <p class="text-muted mb-0">
-                Administra la asignación de este cliente a un vendedor.
-            </p>
-        </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
         <div class="d-flex flex-wrap gap-2">
-            <a asp-controller="CustomerPortfolio"
-               asp-action="Index"
+            @{ string? returnUrl = Context.Request.Query["returnUrl"]; }
+            <a href="@(Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index", "CustomerPortfolio"))"
                class="btn btn-outline-primary">
                 Ver cartera comercial
             </a>
@@ -194,6 +188,8 @@
             }
         </div>
     </div>
+
+    <partial name="_Coverages" model="Model" />
 
     @if (Model.Portfolio.CustomerIsActive)
     {

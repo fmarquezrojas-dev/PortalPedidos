@@ -8,7 +8,7 @@ using Portal.Web.Security;
 
 namespace Portal.Web.Controllers;
 
-[Authorize(Policy = AppPolicies.ViewOrders)]
+[Authorize(Policy = AppPolicies.ViewDirectory)]
 [ResponseCache(
     NoStore = true,
     Location = ResponseCacheLocation.None)]

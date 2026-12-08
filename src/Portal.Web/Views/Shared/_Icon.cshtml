@@ -1,3 +1,13 @@
 @model string
-@{ string iconUrl = Url.Content("~/img/icons.svg") + "#" + Model; }
-<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="@iconUrl"></use></svg>
+@{
+    var name = Model switch
+    {
+        "orders" => "shopping-bag", "users" => "users-round", "grid" => "layout-dashboard",
+        "box" => "package", "briefcase" => "briefcase-business", "link" => "cable",
+        "shield" => "shield-check", "key" => "key-round", "clock" => "clock-3",
+        "alert" => "circle-alert", "refresh" => "refresh-cw", "close" => "x", _ => Model
+    };
+    var iconUrl = name is "logout" or "eye" or "lock" or "arrow" or "home"
+        ? Url.Content("~/img/icons.svg") + "#" + name : Url.Content("~/img/lucide.svg") + "#i-" + name;
+}
+<svg class="ico icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="@iconUrl"></use></svg>

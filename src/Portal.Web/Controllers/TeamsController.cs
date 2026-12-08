@@ -33,6 +33,8 @@ public sealed class TeamsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Index(
+        string? search,
+        bool? isActive,
         int pageNumber = 1,
         CancellationToken cancellationToken = default)
     {
@@ -45,9 +47,13 @@ public sealed class TeamsController : Controller
         {
             var model = await _service.GetPageAsync(
                 pageNumber,
-                cancellationToken);
+                cancellationToken, search, isActive);
 
             return View(model);
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(exception.Message);
         }
         catch (UnauthorizedAccessException)
         {

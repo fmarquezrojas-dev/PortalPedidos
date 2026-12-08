@@ -5,12 +5,9 @@
 }
 
 <div class="container py-4">
-    <p class="section-kicker">ORGANIZACIÓN COMERCIAL</p>
-            <h1 class="h3 mb-2">Crear equipo comercial</h1>
+    <partial name="_Hero" model='@(("Organización comercial", "Crear equipo comercial", "Define el equipo y la cuenta responsable de supervisarlo.", "network"))' />
 
-    <p class="text-muted mb-4">
-        Define el equipo y la cuenta responsable de supervisarlo.
-    </p>
+
 
     <form asp-controller="Teams"
           asp-action="Create"

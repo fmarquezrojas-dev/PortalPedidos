@@ -38,39 +38,7 @@
 }
 
 <div class="container-fluid py-4">
-    <div class="dashboard-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <p class="eyebrow">PANORAMA COMERCIAL</p>
-            <h1 class="h3 mb-2">Tu operación, de un vistazo.</h1>
-
-            <p class="text-muted mb-1">
-                @scopeLabel
-            </p>
-
-            <div class="small text-muted">
-                Consulta realizada:
-                @PortalDateTime.Format(Model.GeneratedAtUtc)
-                · Perú
-            </div>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2">
-            <a asp-controller="Dashboard"
-               asp-action="Index"
-               class="btn btn-outline-secondary">
-                Actualizar resumen
-            </a>
-
-            @if (Model.CanCreateOrders)
-            {
-                <a asp-controller="Orders"
-                   asp-action="Create"
-                   class="btn btn-primary">
-                    Nuevo pedido
-                </a>
-            }
-        </div>
-    </div>
+    <partial name="_Hero" model='@(("Panorama comercial", "Resumen del portal", scopeLabel, "layout-dashboard"))' />
 
     @if (Model.ShowsTeamOrders && !Model.ShowsAllOrders)
     {
@@ -105,139 +73,24 @@
         </div>
     }
 
-    <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-        <h2 class="h5 mb-0">Pedidos</h2>
-
-        <span class="small text-muted">
-            Acumulado de todos los períodos
-        </span>
+    <div class="stats dashboard-metrics" aria-label="Pedidos acumulados según tus permisos">
+        @foreach (var metric in new (string Label, int Count, OrderStatus? Status, string Icon, string Tone)[] {
+            ("Pedidos registrados", Model.TotalOrders, null, "layers", "blue"),
+            ("Confirmados", Model.ConfirmedOrders, OrderStatus.Confirmed, "package-check", "teal"),
+            ("Por confirmar", Model.QueuedOrders, OrderStatus.Queued, "clock-3", "orange"),
+            ("Borradores", Model.DraftOrders, OrderStatus.Draft, "shopping-bag", "blue"),
+            ("Rechazados", Model.RejectedOrders, OrderStatus.Rejected, "circle-alert", "orange"),
+            ("Cancelados", Model.CancelledOrders, OrderStatus.Cancelled, "x", "blue") })
+        {
+            <a asp-controller="Orders" asp-action="Index" asp-route-status="@metric.Status" class="stat metric-@metric.Tone">
+                <span class="stat-label"><partial name="_Icon" model="metric.Icon" />@metric.Label</span>
+                <strong class="stat-value">@metric.Count.ToString("N0", culture)</strong>
+            </a>
+        }
     </div>
-
-    <div class="row g-3 mb-4 dashboard-metrics">
-        <div class="col-6 col-lg-4 col-xl-2">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Total
-                    </div>
-
-                    <div class="h2 mb-3">
-                        @Model.TotalOrders.ToString("N0", culture)
-                    </div>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       class="small">
-                        Ver pedidos
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-lg-4 col-xl-2">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Borradores
-                    </div>
-
-                    <div class="h2 mb-3">
-                        @Model.DraftOrders.ToString("N0", culture)
-                    </div>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       asp-route-status="@OrderStatus.Draft"
-                       class="small">
-                        Ver borradores
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-lg-4 col-xl-2">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Por confirmar
-                    </div>
-
-                    <div class="h2 mb-3">
-                        @Model.QueuedOrders.ToString("N0", culture)
-                    </div>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       asp-route-status="@OrderStatus.Queued"
-                       class="small">
-                        Ver pendientes
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-lg-4 col-xl-2">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Confirmados
-                    </div>
-
-                    <div class="h2 text-success mb-3">
-                        @Model.ConfirmedOrders.ToString("N0", culture)
-                    </div>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       asp-route-status="@OrderStatus.Confirmed"
-                       class="small">
-                        Ver confirmados
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-lg-4 col-xl-2">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Rechazados
-                    </div>
-
-                    <div class="h2 text-danger mb-3">
-                        @Model.RejectedOrders.ToString("N0", culture)
-                    </div>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       asp-route-status="@OrderStatus.Rejected"
-                       class="small">
-                        Ver rechazados
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-6 col-lg-4 col-xl-2">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Cancelados
-                    </div>
-
-                    <div class="h2 mb-3">
-                        @Model.CancelledOrders.ToString("N0", culture)
-                    </div>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       asp-route-status="@OrderStatus.Cancelled"
-                       class="small">
-                        Ver cancelados
-                    </a>
-                </div>
-            </div>
-        </div>
+    <div class="module-actions">
+        <span class="secondary-line">Acumulado de todos los períodos · @PortalDateTime.Format(Model.GeneratedAtUtc) · Perú</span>
+        <a asp-action="Index" class="button secondary"><partial name="_Icon" model='@("refresh-cw")' />Actualizar resumen</a>
     </div>
 
     @if (Model.TotalOrders > 0)
@@ -484,9 +337,9 @@
         </div>
     }
 
-    <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <h2 class="h5 mb-0">Últimos pedidos creados</h2>
+    <section class="register" aria-labelledby="recent-orders">
+        <div class="table-tools">
+            <div class="list-heading"><h2 id="recent-orders">Últimos pedidos creados</h2></div>
 
             <a asp-controller="Orders"
                asp-action="Index"
@@ -498,21 +351,12 @@
         <div class="card-body">
             @if (Model.RecentOrders.Count == 0)
             {
-                <div class="text-center py-4">
-                    <h3 class="h6">
-                        Todavía no hay pedidos para mostrar
-                    </h3>
-
-                    <p class="text-muted mb-0">
-                        Los pedidos que puedas consultar
-                        aparecerán en este resumen.
-                    </p>
-                </div>
+                <partial name="_EmptyList" model='@(("Todavía no hay pedidos para mostrar", "Los pedidos que puedas consultar aparecerán en este resumen.", false))' />
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                <div class="tablebox table-responsive">
+                    <table class="recent-orders">
                         <thead>
                             <tr>
                                 <th scope="col">Pedido</th>
@@ -534,8 +378,7 @@
                             @foreach (var order in Model.RecentOrders)
                             {
                                 <tr>
-                                    <td class="fw-semibold text-nowrap">
-                                        #@order.PublicNumber
+                                    <td><partial name="_RecordName" model='@((string.Format("#{0}", order.PublicNumber), (string?)null, "shopping-bag", "blue", Url.Action("Details", "Orders", new { order.Id })))' />
                                     </td>
 
                                     <td>
@@ -570,11 +413,11 @@
                     </table>
                 </div>
 
-                <p class="small text-muted mt-3 mb-0">
+                <p class="table-foot">
                     Importes referenciales sin impuestos.
                     Se muestran como máximo diez pedidos.
                 </p>
             }
         </div>
-    </div>
+    </section>
 </div>

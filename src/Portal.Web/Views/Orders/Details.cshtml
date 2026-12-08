@@ -8,6 +8,7 @@
 
 @{
     ViewData["Title"] = $"Pedido #{Model.Order.PublicNumber}";
+    string? returnUrl = Context.Request.Query["returnUrl"];
 
     var culture = CultureInfo.GetCultureInfo("es-PE");
 
@@ -21,6 +22,8 @@
 }
 
 <div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Gestión de pedidos", $"Pedido #{Model.Order.PublicNumber}", "", "shopping-bag"))' />
+
     @if (TempData["SuccessMessage"] is string successMessage)
     {
         <div class="alert alert-success" role="status">
@@ -30,18 +33,12 @@
 
     <div class="d-flex flex-wrap justify-content-between
                 align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">GESTIÓN DE PEDIDOS</p>
-            <h1 class="h3 mb-2">
-                Pedido #@Model.Order.PublicNumber
-            </h1>
-
+        <div aria-label="Estado del pedido">
             <partial name="_OrderStatus"
                      model="Model.Order.Status" />
         </div>
 
-        <a asp-controller="Orders"
-           asp-action="Index"
+        <a href="@(Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index"))"
            class="btn btn-outline-secondary">
             Volver a pedidos
         </a>
@@ -196,6 +193,8 @@
         </div>
     }
 </div>
+                    <div class="col-md-6"><div class="small text-muted">Creado por</div>@Model.Creator</div>
+                    <div class="col-md-6"><div class="small text-muted">Titular al seleccionar el cliente</div>@(Model.HistoricalHolder ?? "Sin titular registrado")</div>
 
                 </div>
             </div>

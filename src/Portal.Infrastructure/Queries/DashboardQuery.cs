@@ -8,6 +8,7 @@ using Portal.Application.Interfaces.Dashboard;
 using Portal.Application.Interfaces.Security;
 using Portal.Domain.Enums;
 using Portal.Infrastructure.Persistence;
+using Portal.Infrastructure.Queries.Integration;
 using Portal.Infrastructure.Queries.Security;
 
 namespace Portal.Infrastructure.Queries.Dashboard;
@@ -15,9 +16,6 @@ namespace Portal.Infrastructure.Queries.Dashboard;
 public class DashboardQuery : IDashboardQuery
 {
     private static readonly TimeSpan CatalogMaximumAge =
-        TimeSpan.FromMinutes(5);
-
-    private static readonly TimeSpan PendingWarningAge =
         TimeSpan.FromMinutes(5);
 
     private readonly PortalDbContext _db;
@@ -29,6 +27,18 @@ public class DashboardQuery : IDashboardQuery
     {
         _db = db;
         _currentUser = currentUser;
+    }
+
+    public async Task<IReadOnlyList<CompanyResult>> GetCompanyResultsAsync(CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsAuthenticated || !_currentUser.CanViewCompanyResults)
+            throw new UnauthorizedAccessException();
+
+        return await _db.SalesOrders.AsNoTracking()
+            .GroupBy(o => new { o.Status, o.Currency })
+            .OrderBy(g => g.Key.Status).ThenBy(g => g.Key.Currency)
+            .Select(g => new CompanyResult(g.Key.Status, g.Key.Currency, g.Count(), g.Sum(o => o.Subtotal)))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<DashboardDto> GetAsync(
@@ -226,7 +236,7 @@ public class DashboardQuery : IDashboardQuery
                 message.Status == IntegrationStatus.DeadLetter);
 
             DateTime warningThreshold =
-                now - PendingWarningAge;
+                now - OperationalThresholds.PendingWarningAge;
 
             model.OverdueIntegrationMessages =
                 await unresolvedQuery.CountAsync(

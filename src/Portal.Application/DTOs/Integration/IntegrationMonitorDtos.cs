@@ -6,6 +6,8 @@ namespace Portal.Application.DTOs.Integration;
 
 public sealed class IntegrationMonitorItemDto
 {
+    public string? DevelopmentScenario { get; init; }
+    public AttentionCategory? Category { get; init; }
     public Guid MessageId { get; init; }
 
     public Guid OrderId { get; init; }
@@ -37,6 +39,9 @@ public sealed class IntegrationMonitorItemDto
 
 public sealed class IntegrationMonitorPageDto
 {
+    public int MatchingCount { get; init; }
+    public int SucceededCount { get; init; }
+    public int ReviewCount { get; init; }
     public long? OrderNumber { get; init; }
 
     public IntegrationStatus? Status { get; init; }

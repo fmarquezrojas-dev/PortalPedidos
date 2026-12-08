@@ -1,0 +1,12 @@
+@model (string Title, string? Description, bool CanReset)
+<div id="empty" role="status">
+    <strong>@Model.Title</strong>
+    @if (!string.IsNullOrEmpty(Model.Description))
+    {
+        <p>@Model.Description</p>
+    }
+    @if (Model.CanReset)
+    {
+        <a asp-action="@(ViewContext.RouteData.Values["action"]?.ToString())" class="button secondary">Limpiar búsqueda y filtros</a>
+    }
+</div>

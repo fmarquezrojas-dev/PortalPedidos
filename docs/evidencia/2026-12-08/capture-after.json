@@ -1,0 +1,21 @@
+{
+  "customers": 509,
+  "products": 529,
+  "htmlBytes": 18391,
+  "options": 0,
+  "distinctIds": 0,
+  "search": {
+    "SearchCustomers": {
+      "items": 20,
+      "bytes": 1873,
+      "medianHttpMs": 7.68,
+      "lastSqlUs": 638
+    },
+    "SearchProducts": {
+      "items": 20,
+      "bytes": 2293,
+      "medianHttpMs": 7.04,
+      "lastSqlUs": 551
+    }
+  }
+}

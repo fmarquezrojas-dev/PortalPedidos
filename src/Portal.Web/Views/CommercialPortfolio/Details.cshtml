@@ -1,0 +1,22 @@
+@using Portal.Web.Formatting
+@model Portal.Application.DTOs.Customers.CommercialAccount
+@{
+    bool team = ViewData["TeamView"] is true;
+    ViewData["Title"] = Model.Name;
+}
+<div class="container py-4">
+    <partial name="_Hero" model='@(("Gestión comercial", $"{Model.Code} · {Model.Name}", "", "briefcase-business"))' />
+
+    <section class="register panel-body">
+        <h2>Responsabilidad comercial</h2>
+        <dl class="info"><dt>Equipo</dt><dd>@Model.Team</dd></dl>
+        <dl class="info"><dt>Titular</dt><dd>@Model.Holder</dd></dl>
+        <dl class="info"><dt>Suplencia vigente</dt><dd>@(Model.Substitute ?? "Sin suplencia")
+            @if (Model.EndsAtUtc is DateTime end) { <span> · Hasta el @PortalDateTime.CoverageLastDay(end) en Perú</span> }</dd></dl>
+        <div class="module-actions">
+            @if (!team) { <a asp-controller="Orders" asp-action="Create" asp-route-customerId="@Model.CustomerId" class="button primary">Nuevo pedido</a> }
+            @{ string? returnUrl = Context.Request.Query["returnUrl"]; }
+            <a href="@(Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index"))" class="button secondary">Volver a la cartera</a>
+        </div>
+    </section>
+</div>

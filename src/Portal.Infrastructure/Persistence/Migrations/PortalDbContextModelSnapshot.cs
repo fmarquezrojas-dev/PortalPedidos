@@ -344,6 +344,88 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Portal.Domain.Entities.CustomerCoverage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndsAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("GrantedByUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("RevokedByUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("StartsAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("SubstituteMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GrantedByUserId");
+
+                    b.HasIndex("RevokedByUserId");
+
+                    b.HasIndex("SubstituteMemberId");
+
+                    b.HasIndex("AssignmentId", "StartsAtUtc", "EndsAtUtc");
+
+                    b.ToTable("CustomerCoverages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerCoverages_Period", "[StartsAtUtc] < [EndsAtUtc]");
+
+                            t.HasCheckConstraint("CK_CustomerCoverages_Revocation", "([RevokedAtUtc] IS NULL AND [RevokedByUserId] IS NULL AND [RevokeReason] IS NULL) OR ([RevokedAtUtc] IS NOT NULL AND [RevokedByUserId] IS NOT NULL AND [RevokeReason] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Portal.Domain.Entities.EmploymentTermination", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("EffectiveAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("RecordedByUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.ToTable("EmploymentTerminations");
+                });
+
             modelBuilder.Entity("Portal.Domain.Entities.IntegrationAttempt", b =>
                 {
                     b.Property<long>("Id")
@@ -502,6 +584,10 @@ namespace Portal.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
 
+                    b.Property<string>("DevelopmentScenario")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<Guid>("IdempotencyKey")
                         .HasColumnType("uniqueidentifier");
 
@@ -553,6 +639,10 @@ namespace Portal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DevelopmentScenario")
+                        .IsUnique()
+                        .HasFilter("[DevelopmentScenario] IS NOT NULL");
+
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
 
@@ -576,6 +666,53 @@ namespace Portal.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_OutboxMessages_SchemaVersion", "[SchemaVersion] > 0");
 
                             t.HasCheckConstraint("CK_OutboxMessages_Status", "[Status] IN ('Pending', 'Processing', 'RetryWaiting', 'Unknown', 'Succeeded', 'Rejected', 'DeadLetter')");
+                        });
+                });
+
+            modelBuilder.Entity("Portal.Domain.Entities.PositionAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AssignedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("AssignedByUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("EndedByUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("PositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("EndedByUserId");
+
+                    b.HasIndex("PositionId");
+
+                    b.HasIndex("UserId", "PositionId")
+                        .IsUnique()
+                        .HasFilter("[EndedAtUtc] IS NULL");
+
+                    b.ToTable("PositionAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PositionAssignments_Closure", "([EndedAtUtc] IS NULL AND [EndedByUserId] IS NULL AND [EndReason] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByUserId] IS NOT NULL AND [EndReason] IS NOT NULL AND ([AssignedAtUtc] IS NULL OR [EndedAtUtc] >= [AssignedAtUtc]))");
                         });
                 });
 
@@ -624,6 +761,208 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Portal.Domain.Entities.ProfessionalPosition", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ExpectedRole")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Function")
+                        .IsRequired()
+                        .HasMaxLength(350)
+                        .HasColumnType("nvarchar(350)");
+
+                    b.Property<string>("OccupationCode")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("Operations")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Pending")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Area", "Title")
+                        .IsUnique();
+
+                    b.ToTable("ProfessionalPositions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Area = "Gestión comercial",
+                            ExpectedRole = "Vendedor",
+                            Function = "Gestiona la cartera de clientes, desarrolla oportunidades, prepara propuestas y negocia el cierre de ventas.",
+                            OccupationCode = "41-4011.00",
+                            Operations = "Consultar cartera, preparar, editar, cancelar y enviar pedidos.",
+                            Pending = "Registro de oportunidades y propuestas.",
+                            Scope = "Cartera propia y suplencias vigentes. Escritura sobre pedidos propios.",
+                            Title = "Ejecutivo de cuentas corporativas"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Area = "Preventa e ingeniería de soluciones",
+                            Function = "Evalúa requisitos técnicos, diseña la solución propuesta y dirige demostraciones o pruebas de concepto.",
+                            OccupationCode = "41-9031.00",
+                            Operations = "Consultar productos, precios y stock en Catálogo.",
+                            Pending = "Registro de diseños y pruebas de concepto.",
+                            Scope = "Catálogo compartido de la instalación.",
+                            Title = "Arquitecto de soluciones"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Area = "Consultoría funcional",
+                            ExpectedRole = "ConsultaPedidosPropios",
+                            Function = "Analiza los procesos del cliente, identifica necesidades y valida los requisitos con las personas involucradas.",
+                            OccupationCode = "13-1111.00",
+                            Operations = "Consultar, abrir e imprimir pedidos.",
+                            Pending = "Registro de requisitos y validaciones del cliente.",
+                            Scope = "Pedidos de su titularidad.",
+                            Title = "Analista de negocio"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Area = "Servicios profesionales",
+                            ExpectedRole = "DiagnosticoERP",
+                            Function = "Instala y configura soluciones, ejecuta migraciones y transfiere conocimientos al equipo del cliente.",
+                            OccupationCode = "15-1211.00",
+                            Operations = "Consultar el monitor y el historial de intentos para diagnosticar la integración.",
+                            Pending = "Despliegues y migraciones desde el portal.",
+                            Scope = "Integraciones de la instalación, en lectura.",
+                            Title = "Ingeniero de implementación"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Area = "Entrega de servicios",
+                            ExpectedRole = "SeguimientoOperativo",
+                            Function = "Coordina al equipo, gestiona dependencias y da seguimiento a los compromisos de entrega con el cliente.",
+                            OccupationCode = "13-1082.00",
+                            Operations = "Consultar la bandeja operativa y el detalle de incidencias.",
+                            Pending = "Hitos de entrega y asignación independiente de responsables.",
+                            Scope = "Operaciones de pedidos de su titularidad.",
+                            Title = "Responsable de entrega de servicios"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Area = "Dirección",
+                            ExpectedRole = "GerenciaComercial",
+                            Function = "Revisa indicadores y resultados comerciales para evaluar el desempeño de la empresa.",
+                            OccupationCode = "11-1011.00",
+                            Operations = "Consultar cantidades e importes por estado y moneda en Resultados comerciales.",
+                            Pending = "Indicadores de margen y rentabilidad.",
+                            Scope = "Todos los pedidos de la instalación, en forma agregada.",
+                            Title = "Gerente general"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Area = "Comercial",
+                            ExpectedRole = "SupervisorComercial",
+                            Function = "Supervisa vendedores, distribución de cartera y avance de pedidos.",
+                            OccupationCode = "11-2022.00",
+                            Operations = "Consultar equipos, cartera y pedidos. Gestionar integrantes de sus equipos activos.",
+                            Scope = "Equipos bajo su supervisión y pedidos propios.",
+                            Title = "Jefe comercial"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Area = "Logística",
+                            ExpectedRole = "ConsultaPedidosPropios",
+                            Function = "Revisa pedidos para coordinar la preparación y el despacho de mercancía.",
+                            OccupationCode = "11-3071.00",
+                            Operations = "Consultar, abrir e imprimir pedidos para su atención.",
+                            Pending = "Asignación de despacho independiente del titular y registro de entregas.",
+                            Scope = "Pedidos de su titularidad.",
+                            Title = "Coordinador de logística y despacho"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Area = "Operaciones",
+                            ExpectedRole = "SeguimientoOperativo",
+                            Function = "Da seguimiento a las incidencias y los plazos de atención de las operaciones a su cargo.",
+                            OccupationCode = "11-1021.00",
+                            Operations = "Consultar pendientes, incidencias e intentos en el monitor y en Atención operativa.",
+                            Pending = "Asignación de incidencias por unidad operativa.",
+                            Scope = "Operaciones de pedidos de su titularidad.",
+                            Title = "Jefe de operaciones"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Area = "Administración",
+                            ExpectedRole = "ConsultaPedidosPropios",
+                            Function = "Contrasta los datos del pedido con su documentación de respaldo.",
+                            OccupationCode = "43-9061.00",
+                            Operations = "Consultar cabecera, líneas e impresión del pedido para el cotejo documental.",
+                            Pending = "Adjuntar documentos o registrar su conformidad.",
+                            Scope = "Pedidos de su titularidad.",
+                            Title = "Analista administrativo"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Area = "Tecnología",
+                            ExpectedRole = "DiagnosticoERP",
+                            Function = "Investiga errores de intercambio de datos y verifica el estado de los envíos al ERP.",
+                            OccupationCode = "15-1211.00",
+                            Operations = "Consultar monitor, atención operativa y detalle de intentos. Recuperar exige el permiso específico de RecuperacionERP, también incluido en Operador y Administrador. El motivo queda en auditoría.",
+                            Scope = "Integraciones de la instalación.",
+                            Title = "Analista de integraciones ERP"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Area = "Control interno",
+                            ExpectedRole = "Auditor",
+                            Function = "Examina eventos y correlaciones para reconstruir la trazabilidad de las operaciones.",
+                            OccupationCode = "13-2011.00",
+                            Operations = "Buscar eventos y consultar su detalle e historial relacionado en Auditoría.",
+                            Scope = "Historial de la instalación, en lectura.",
+                            Title = "Auditor interno"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Area = "TI",
+                            ExpectedRole = "Administrador",
+                            Function = "Gestiona cuentas y asignaciones de acceso por autorización expresa.",
+                            OccupationCode = "15-1244.00",
+                            Operations = "Crear y editar cuentas, asignar roles y cargos, registrar bajas y administrar equipos.",
+                            Pending = "Edición de la configuración técnica desde la interfaz.",
+                            Scope = "Instalación completa con rol Administrador explícito.",
+                            Title = "Administrador del portal"
+                        });
+                });
+
             modelBuilder.Entity("Portal.Domain.Entities.SalesOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -639,6 +978,9 @@ namespace Portal.Infrastructure.Persistence.Migrations
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasColumnType("char(3)");
+
+                    b.Property<Guid?>("CustomerAssignmentId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CustomerCode")
                         .IsRequired()
@@ -703,6 +1045,8 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2(3)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerAssignmentId");
 
                     b.HasIndex("CustomerId");
 
@@ -820,7 +1164,6 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         .HasColumnType("rowversion");
 
                     b.Property<string>("SupervisorUserId")
-                        .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
@@ -919,6 +1262,9 @@ namespace Portal.Infrastructure.Persistence.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("ProfessionalPositionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -938,6 +1284,8 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("ProfessionalPositionId");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });
@@ -1027,6 +1375,47 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Portal.Domain.Entities.CustomerCoverage", b =>
+                {
+                    b.HasOne("Portal.Domain.Entities.CustomerAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Portal.Domain.Entities.SalesTeamMember", null)
+                        .WithMany()
+                        .HasForeignKey("SubstituteMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Portal.Domain.Entities.EmploymentTermination", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Portal.Domain.Entities.EmploymentTermination", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Portal.Domain.Entities.IntegrationAttempt", b =>
                 {
                     b.HasOne("Portal.Domain.Entities.OutboxMessage", null)
@@ -1068,8 +1457,40 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Portal.Domain.Entities.PositionAssignment", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EndedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Portal.Domain.Entities.ProfessionalPosition", "Position")
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Position");
+                });
+
             modelBuilder.Entity("Portal.Domain.Entities.SalesOrder", b =>
                 {
+                    b.HasOne("Portal.Domain.Entities.CustomerAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Portal.Domain.Entities.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
@@ -1113,8 +1534,7 @@ namespace Portal.Infrastructure.Persistence.Migrations
                     b.HasOne("Portal.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("SupervisorUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Portal.Domain.Entities.SalesTeamMember", b =>
@@ -1130,6 +1550,16 @@ namespace Portal.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Identity.ApplicationUser", b =>
+                {
+                    b.HasOne("Portal.Domain.Entities.ProfessionalPosition", "ProfessionalPosition")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ProfessionalPosition");
                 });
 #pragma warning restore 612, 618
         }

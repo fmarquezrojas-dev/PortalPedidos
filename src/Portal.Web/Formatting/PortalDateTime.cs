@@ -31,14 +31,21 @@ public static class PortalDateTime
             return "Sin registro";
         }
 
-        DateTime peruTime = TimeZoneInfo.ConvertTimeFromUtc(
-            AsUtc(utcValue.Value),
-            PeruTimeZone);
-
-        return peruTime.ToString(
-            "dd/MM/yyyy HH:mm:ss",
-            PeruCulture);
+        return InPeru(utcValue.Value).ToString("dd/MM/yyyy HH:mm:ss", PeruCulture);
     }
+
+    private static DateTime InPeru(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(AsUtc(utc), PeruTimeZone);
+
+    public static (string Date, string Time) ListTimestamp(DateTime utc)
+    {
+        var local = InPeru(utc);
+        return (local.ToString("dd MMM yyyy", PeruCulture).Replace(".", ""),
+            local.ToString("HH:mm:ss", PeruCulture));
+    }
+
+    public static string CoverageLastDay(DateTime exclusiveEndUtc) =>
+        InPeru(exclusiveEndUtc)
+            .AddDays(-1).ToString("dd/MM/yyyy", PeruCulture);
 
     public static string Age(DateTime? utcValue, DateTime nowUtc)
     {

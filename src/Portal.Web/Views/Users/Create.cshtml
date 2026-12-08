@@ -1,11 +1,7 @@
 @model Portal.Web.Models.Users.CreateManagedUserViewModel
 @{ ViewData["Title"] = "Crear usuario"; }
 <div class="container py-4 form-page">
-    <div class="page-heading">
-        <p class="section-kicker">ADMINISTRACIÓN / NUEVA CUENTA</p>
-        <h1>Crear usuario</h1>
-        <p class="text-muted">Define el acceso de una persona y las responsabilidades que tendrá en el portal.</p>
-    </div>
+    <partial name="_Hero" model='@(("Administración / nueva cuenta", "Crear usuario", "Define el acceso de una persona y las responsabilidades que tendrá en el portal.", "users-round"))' />
     <form method="post" asp-action="Create" asp-antiforgery="true" class="card" data-busy-form>
         <div class="card-body">
             <div asp-validation-summary="All" class="text-danger mb-4" role="alert"></div>

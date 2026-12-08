@@ -1,0 +1,64 @@
+{
+  "categories": {
+    "Review": {
+      "total": 22,
+      "detailOrder": 1017
+    },
+    "Uncertain": {
+      "total": 1,
+      "detailOrder": 1028
+    },
+    "ExpiredLease": {
+      "total": 1,
+      "detailOrder": 1029
+    },
+    "Delayed": {
+      "total": 1,
+      "detailOrder": 1032
+    },
+    "Monitoring": {
+      "total": 3,
+      "detailOrder": 1033
+    }
+  },
+  "review": 22,
+  "pages": [
+    20,
+    2
+  ],
+  "returnedToPage": 2,
+  "queuedOrderPages": [
+    20,
+    8
+  ],
+  "thresholdSeconds": 300,
+  "thresholdOrder": 1033,
+  "normalAtSeconds": 291.0,
+  "delayedAtSeconds": 301.0,
+  "scheduledPeru": "2026-12-08T01:01:41.150000",
+  "expiredLeaseOrder": 1029,
+  "activeLeaseOrder": 1030,
+  "readOnlyEffects": {
+    "messages": 33,
+    "version": 2399,
+    "attempts": 9,
+    "receipts": 4,
+    "reserved": "14.0000"
+  },
+  "catalogStates": [
+    "firstSyncPending",
+    "fresh",
+    "stale",
+    "futureDate"
+  ],
+  "failedReadStatus": 503,
+  "concurrency": [
+    "Submit",
+    "Lookup",
+    "Recovery",
+    "Lookup"
+  ],
+  "staleConfirmation": 409,
+  "sellerAccess": 403,
+  "operatorAccess": 200
+}

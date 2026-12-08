@@ -1,0 +1,28 @@
+@model ListPager
+@{
+    string? PageUrl(int page)
+    {
+        var values = Model.Query.ToDictionary(pair => pair.Key, pair => (object?)pair.Value);
+        values[Model.PageKey] = page;
+        return Url.Action(null, new Microsoft.AspNetCore.Routing.RouteValueDictionary(values));
+    }
+    string shown = Model.Total == 1 ? "1 registro" : $"{Model.Total} registros";
+    if (Model.Total > 0 && Model.PageSize is int size)
+    {
+        shown = $"Mostrando {(Model.Page - 1) * size + 1}–{Math.Min(Model.Total, Model.Page * size)} de {shown}";
+    }
+}
+<div class="table-foot">
+    <span>@shown</span>
+    <nav class="pages" aria-label="Paginación">
+        @if (Model.Page > 1)
+        { <a href="@PageUrl(Model.Page - 1)" class="page-arr" rel="prev" aria-label="Página anterior"><partial name="_Icon" model='@("chevron-left")' /></a> }
+        else
+        { <button disabled class="page-arr" aria-label="Página anterior"><partial name="_Icon" model='@("chevron-left")' /></button> }
+        <span aria-label="Página @Model.Page de @Model.Pages">@Model.Page / @Model.Pages</span>
+        @if (Model.Page < Model.Pages)
+        { <a href="@PageUrl(Model.Page + 1)" class="page-arr" rel="next" aria-label="Página siguiente"><partial name="_Icon" model='@("chevron-right")' /></a> }
+        else
+        { <button disabled class="page-arr" aria-label="Página siguiente"><partial name="_Icon" model='@("chevron-right")' /></button> }
+    </nav>
+</div>
