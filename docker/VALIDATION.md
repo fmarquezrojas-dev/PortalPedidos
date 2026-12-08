@@ -1,6 +1,40 @@
 # Validación de PortalPedidos
 
-La verificación completa del **26 de noviembre de 2026, hora de Lima**, pasó en Docker con SQL Server, el portal y el ERP simulado. Chromium recorrió las pantallas de captura, atención y cartera. Las pruebas de formularios HTTPS y las consultas SQL comprobaron las transiciones del pedido y su efecto en el ERP. Los datos son sintéticos. En Windows se comprobó la compilación de la solución. El recorrido interactivo con **F5** sigue pendiente.
+## Cierre del 8 de diciembre de 2026
+
+Las pruebas de aplicación corresponden a `56310f7`. En Windows y en la demo diaria se consultaron las cuentas existentes. La instalación, las escrituras de prueba, la recuperación ERP y el cese se ejercieron en copias aisladas. [Código probado](https://github.com/fmarquezrojas-dev/PortalPedidos/commit/56310f7482fcb16d2730bf4630eb42a80710c5c8)
+
+| Entorno | Acción y resultado |
+| --- | --- |
+| Windows, portal 7271 y ERP 7117 | En **Equipos → Todos**, el administrador vio los cinco códigos REV. El vendedor de Sur vio un equipo, entró en su ficha (200), recibió 404 en otra y 403 en Usuarios. **Finalizar asignación** y **Registrar cese** se abrieron y cerraron por teclado con cero envíos. |
+| Windows, Clientes | Esperar devolvió 200 y diez clientes, C001–C010. Al salir durante la carga, Edge abandonó la petición y Kestrel registró 499. La siguiente visita devolvió 200 y los mismos diez códigos. La pausa de Visual Studio se observó en EF con el token de la petición HTTP/2 cancelado. [Lectura en 7271 y alcance por cuenta](../docs/evidencia/2026-12-08/clientes-y-equipos-windows.json) · [Diagnóstico de Clientes](../docs/VISUAL-STUDIO.md#pausa-del-depurador-al-cargar-clientes) |
+| LocalDB aislado, autenticación integrada | Dos cargas conservaron 5 equipos, 10 membresías, 20 cuentas, 20 asignaciones de cargo, 5 pedidos, 5 mensajes y 20 eventos. Coincidieron las cinco referencias de la muestra ERP. Se rechazaron el servidor remoto, otro catálogo, LocalDB sin autenticación integrada y otra URL de ERP antes de cargar. |
+| Docker diario, portal 8271 | Administración vio cinco equipos y trece pedidos. #1055 y #1060 siguieron pendientes. El vendedor de Costa vio un equipo y recibió 404 al abrir el de Sur. El operador recibió 403 en Equipos. |
+| Docker aislado, perfil profesional | Las 13 opciones de Usuarios coincidieron con el catálogo de Roles. Tras guardar «Arquitecto de soluciones» y recargar aparecieron el área y la función. La sesión abierta conservó su rol de vendedor y el acceso al equipo (200). Crear equipos o abrir Usuarios devolvió 403. |
+| Docker aislado, historial laboral | Finalizar una asignación conservó el otro cargo y la sesión. El cese revocó la sesión previa, denegó un nuevo ingreso y cerró cargos, roles, membresías, supervisión, cartera y suplencias. El pedido y la auditoría se conservaron. El reintento dejó un único cese. |
+| Release en Windows | Cinco proyectos, cero errores y las cuatro CS8602 ya registradas en `ErpCatalogValidator.cs` (55, 56, 83 y 112). Se conservaron las pruebas de los dos ciclos F5 y el ensayo de navegación de 28 vueltas y 561 acciones. |
+
+**Instalación y actualización.** Una instalación nueva aplicó nueve migraciones del portal y dos del ERP. Al actualizar desde `c53707c`, coincidieron las huellas de 510 clientes, 23 asignaciones, tres membresías, un pedido y su línea. Las cinco incorporaciones son `AddCustomerCoverages`, `AddProfessionalPositions`, `TrackEmploymentAssignments`, `PositionAccessAndDevelopmentScenarios` y `DocumentRecoveryPermission`. En otra base LocalDB se partió de los cinco cargos iniciales. Al migrar se preservaron dos asignaciones anteriores. La que tenía auditoría recuperó su fecha y autor y la que carecía de ella conservó ambos campos nulos. [Migraciones de las bases nuevas](../docs/evidencia/2026-12-08/migraciones-instalacion.json) · [Huellas antes de migrar](../docs/evidencia/2026-12-08/capture-upgrade-before.json) · [Huellas después de migrar](../docs/evidencia/2026-12-08/capture-upgrade-after.json)
+
+**Captura y envío.** En el proyecto Compose aislado `portalpedidos-capture-6df44663cba7`, la suite `-MeasureBaseline -Portfolio` aprobó los ocho grupos HTTP, Chromium, persistencia, atención y cartera. Al perderse la respuesta del pedido #1005, la consulta por referencia recuperó la aceptación. El total aumentó en un pedido, un mensaje y un recibo. La reserva de TP0400 pasó de cero a siete. Al revocar una suplencia antes de confirmar, el POST devolvió 409 y quedaron el borrador, sus dos líneas y cero mensajes de salida. [Ocho grupos HTTP](../docs/evidencia/2026-12-08/functional-report-20261208T045552Z.json) · [Conflicto en Chromium](../docs/evidencia/2026-12-08/capture-browser.json) · [Recibo y reserva del #1005](../docs/evidencia/2026-12-08/capture-lost-response.json) · [Revocación y vencimiento](../docs/evidencia/2026-12-08/capture-portfolio.json)
+
+En la comparación del formulario se mantuvieron 509 clientes y 529 productos. El HTML inicial pasó de 322 511 a 18 391 bytes. La búsqueda de clientes y productos devolvió 20 coincidencias por página. [Medición anterior](../docs/evidencia/2026-12-08/capture-before.json) · [Medición del candidato](../docs/evidencia/2026-12-08/capture-after.json)
+
+**Atención operativa.** Con el procesador detenido en la copia de prueba, el contador de la pestaña y el total del listado coincidieron. Se abrió el detalle desde cada categoría. El caso de seguimiento normal pasó a demora entre las lecturas de 291 y 301 segundos, sin cambiar la versión de la fila. Una lectura fallida devolvió 503. [Contadores, páginas y detalles observados](../docs/evidencia/2026-12-08/capture-operational.json) · [Prueba del clasificador](operational_test.py)
+
+| Categoría | Filas | Pedido abierto |
+| --- | ---: | ---: |
+| Requiere revisión | 22 (20 + 2) | #1017 |
+| Resultado ERP por confirmar | 1 | #1028 |
+| Procesamiento con plazo vencido | 1 | #1029 |
+| Pendiente con demora | 1 | #1032 |
+| Seguimiento normal | 3 | #1033 |
+
+**Diseño y teclado.** Se contrastaron las once rutas con el prototipo a 1440 × 900 y 390 × 844 en ambos temas. Las 44 combinaciones admitieron foco de teclado y hubo 24 aperturas de detalle con Enter. «Administrador» se leyó completo en ambos tamaños. El resumen muestra la distribución real de pedidos, el asistente prepara búsquedas y Atención muestra operaciones de Outbox. [Diferencias por ruta](../docs/DISENO-PORTAL.md) · [Captura móvil](../docs/IMAGES/roles-movil-oscuro.png)
+
+## Evidencia histórica de noviembre
+
+La verificación del **26 de noviembre de 2026, hora de Lima**, pasó en Docker con SQL Server, el portal y el ERP simulado. Los casos siguientes conservan los identificadores y las condiciones de aquella demostración.
 
 | Para seguir un caso | Evidencia |
 |---|---|
@@ -10,11 +44,11 @@ La verificación completa del **26 de noviembre de 2026, hora de Lima**, pasó e
 
 ## Entorno y reproducción
 
-Para revisar una entrega, consulta el SHA completo, los comandos ejecutados, los resultados SQL y el estado de Actions en el [PR de publicación](https://github.com/fmarquezrojas-dev/PortalPedidos/pulls?q=is%3Apr+head%3Aentrega%2Fcaptura-atencion-cartera). Desde un clon con historial, usa `git switch --detach <SHA-del-PR>` y prepara Python y Chromium según la guía. Ejecuta `Test-Capture.ps1 -Python $pythonCaptura -Portfolio` para instalar en bases vacías y recorrer los tres bloques. En otra ejecución, `-MeasureBaseline` instala primero `c53707c`, registra un pedido confirmado, equipos y responsables, y compara huellas SQL de clientes, membresías, asignaciones, pedidos y líneas al migrar. La suite comprueba que un vendedor puede seguir eligiendo un cliente sin asignar. Actions compila en Release y ejecuta esta segunda variante con captura en Chromium. El recorrido interactivo con F5 se revisa por separado.
+Para revisar una entrega, consulta el SHA completo, los comandos ejecutados, los resultados SQL y el estado de Actions en el [PR de publicación](https://github.com/fmarquezrojas-dev/PortalPedidos/pull/1). Desde un clon con historial, usa `git switch --detach <SHA-del-PR>` y prepara Python y Chromium según la guía. Ejecuta `Test-Capture.ps1 -Python $pythonCaptura -Portfolio` para instalar en bases vacías y recorrer los tres bloques. En otra ejecución, `-MeasureBaseline` instala primero `c53707c`, registra un pedido confirmado, equipos y responsables, y compara huellas SQL de clientes, membresías, asignaciones, pedidos y líneas al migrar. La suite comprueba que un vendedor puede seguir eligiendo un cliente sin asignar. Actions compila en Release y ejecuta la comparación histórica junto con atención y cartera mediante `-MeasureBaseline -Portfolio`. Los dos ciclos interactivos F5 se verificaron en Windows.
 
 La [validación íntegra de la publicación anterior](https://github.com/fmarquezrojas-dev/PortalPedidos/blob/c53707cad68d765361543cb7f8c0ef225697f306/docker/VALIDATION.md) conserva las decisiones y los resultados de noviembre previos a estos tres bloques.
 
-Windows PowerShell 5.1, SDK .NET 10.0.403, Docker Engine 29.9.2 en Linux amd64, Compose 5.6.1, SQL Server 2022 CU22 Developer, Python 3.13.17, Playwright 1.56.0 y Chromium headless 141.0.7390.37. El proyecto Compose crea red, volúmenes, certificados, credenciales y puerto de bucle local propios. Las bases son `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo` en `sql,1433`. Se aplicaron cinco migraciones del portal y dos del simulador.
+Windows PowerShell 5.1, SDK .NET 10.0.403, Docker Engine 29.9.2 en Linux amd64, Compose 5.6.1, SQL Server 2022 CU22 Developer, Python 3.13.17, Playwright 1.56.0 y Chromium headless 141.0.7390.37. El proyecto Compose crea red, volúmenes, certificados, credenciales y puerto de bucle local propios. Las bases son `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo` en `sql,1433`. En esa ejecución de noviembre se aplicaron cinco migraciones del portal y dos del simulador.
 
 Ejecuta estos comandos en la raíz del repositorio después de preparar el entorno de prueba. [Instalar Python y Chromium para las pruebas](README.md#pruebas-de-captura-de-pedidos)
 

@@ -1,0 +1,57 @@
+{
+  "order": {
+    "Id": "FC8EF9D3-40E4-4387-83BD-B469B5B6AF1C",
+    "PublicNumber": 1005,
+    "Status": "Confirmed",
+    "Subtotal": "86.42",
+    "ExternalOrderId": "SIM-3d7dcb28ba9742baa1e20377bbf200d2"
+  },
+  "receipt": {
+    "Id": "3D7DCB28-BA97-42BA-A1E2-0377BBF200D2",
+    "IdempotencyKey": "FC8EF9D3-40E4-4387-83BD-B469B5B6AF1C",
+    "Status": "Accepted",
+    "ExternalOrderId": "SIM-3d7dcb28ba9742baa1e20377bbf200d2"
+  },
+  "outbox": {
+    "Id": "170688C7-FBC7-461C-AAD4-19D5F08AEB61"
+  },
+  "attempts": [
+    {
+      "Operation": "Submit",
+      "ResultCode": "ERP_CONNECTION_FAILED"
+    },
+    {
+      "Operation": "Lookup",
+      "ResultCode": "ORDER_ACCEPTED",
+      "HttpStatus": 200
+    }
+  ],
+  "totalsBefore": {
+    "orders": 4,
+    "messages": 3,
+    "receipts": 3
+  },
+  "totalsAfter": {
+    "orders": 5,
+    "messages": 4,
+    "receipts": 4
+  },
+  "sellerStates": [
+    "Pendiente de integración",
+    "Confirmado"
+  ],
+  "faultMarkerCount": 1,
+  "observedUncertain": true,
+  "observedSchedule": {
+    "NextAttemptAtUtc": "2026-12-08T05:00:08.084",
+    "StartedAtUtc": "2026-12-08T04:59:55.422"
+  },
+  "stockBefore": {
+    "OnHand": "1000.0000",
+    "Reserved": "0.0000"
+  },
+  "stockAfter": {
+    "OnHand": "1000.0000",
+    "Reserved": "7.0000"
+  }
+}

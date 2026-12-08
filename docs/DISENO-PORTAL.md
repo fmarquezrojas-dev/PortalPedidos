@@ -44,6 +44,8 @@ Las referencias de los cinco cargos iniciales se recogen a continuación. Los oc
 
 La captura muestra la vista Razor en Windows, con datos de demostración y el foco de teclado visible. [Roles y permisos a 1440 × 900](IMAGES/roles-windows.png)
 
+En móvil, el título «Administrador del sistema» ocupa dos líneas y el identificador «Administrador» se lee completo. El enlace «Saltar al contenido» aparece al recibir el foco de teclado. [Roles y permisos a 390 × 844 en tema oscuro](IMAGES/roles-movil-oscuro.png)
+
 | Área | Cargo | Referencia profesional |
 | --- | --- | --- |
 | Gestión comercial | Ejecutivo de cuentas corporativas | [GitLab, gestión de cuentas](https://handbook.gitlab.com/job-description-library/sales/enterprise-account-executive/) |

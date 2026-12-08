@@ -2,22 +2,24 @@
 
 Vendedores, supervisores y operadores usan PortalPedidos para saber quién atiende a cada cliente y si su pedido llegó al ERP, incluso cuando se interrumpe la conexión. El vendedor prepara un borrador con productos del catálogo. Al confirmar el envío, el portal marca el pedido como pendiente y guarda su mensaje de salida (Outbox) en la misma transacción. El **ERP simulado** recibe el pedido, reserva existencias si lo acepta o registra el motivo del rechazo. El vendedor ve el resultado en el detalle, el supervisor consulta los pedidos de su equipo y el operador atiende los envíos pendientes.
 
-**Pedido #1004 · PEN 86,42.** El simulador aceptó siete unidades de TP0400 y la respuesta se perdió antes de llegar al portal. Mientras el operador veía **Resultado ERP por confirmar**, el portal consultó la referencia original. El pedido terminó **Confirmado**, con un solo recibo y siete unidades reservadas. [Seguir el pedido #1004](docker/VALIDATION.md#respuesta-perdida-después-de-la-aceptación) · [Ver qué ocurre cuando vence una suplencia](docker/VALIDATION.md#cartera-comercial-y-suplencias)
+**Pedido #1004 · PEN 86,42 (prueba de noviembre).** El simulador aceptó siete unidades de TP0400 y la respuesta se perdió antes de llegar al portal. Mientras el operador veía **Resultado ERP por confirmar**, el portal consultó la referencia original. El pedido terminó **Confirmado**, con un solo recibo y siete unidades reservadas. [Seguir el pedido #1004](docker/VALIDATION.md#respuesta-perdida-después-de-la-aceptación) · [Ver qué ocurre cuando vence una suplencia](docker/VALIDATION.md#cartera-comercial-y-suplencias)
 
 ## Instalación
+
+Para evaluar la entrega antes de su fusión, clona el repositorio y ejecuta `git switch entrega/captura-atencion-cartera`. El PR identifica el commit y sus controles. [PR de publicación](https://github.com/fmarquezrojas-dev/PortalPedidos/pull/1)
 
 Desde la raíz del repositorio, elige el lanzador de la instalación que quieres abrir.
 
 | Instalación | Comando de PowerShell | Acceso | Datos |
 | --- | --- | --- | --- |
-| Windows con .NET y SQL Server, después de preparar esquema y cuentas | `.\IniciarPortal.cmd` | `https://localhost:7271/Account/Login` | SQL de Windows. La carga opcional de equipos requiere `PortalDb` y el simulador en 7117. |
+| Windows con .NET y SQL Server, después de preparar esquema y cuentas | `.\IniciarPortal.cmd` | `https://localhost:7271/Account/Login` | `PortalDb` y `ErpSimulatorDb` en SQL Server de Windows. El simulador atiende en 7117. |
 | Docker Desktop con contenedores Linux | `.\AbrirPortalDocker.cmd` | `https://localhost:8271/Account/Login` por defecto | `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo` en el volumen de Compose. |
 
-Cada instalación guarda sus cuentas, contraseñas, equipos y pedidos. Una instalación nueva puede mostrar cero equipos. El administrador ve el directorio completo en **Equipos → Todos** con la búsqueda vacía. [Preparar Windows y Visual Studio](docs/VISUAL-STUDIO.md) · [Preparar Docker](docker/README.md)
+Cada instalación guarda sus cuentas, contraseñas, equipos y pedidos. En Windows eliges las contraseñas de las cuentas iniciales al ejecutar la semilla. En Docker, el inicializador genera la contraseña en `.docker-local/seed-password`. Una instalación nueva puede mostrar cero equipos. El administrador ve el directorio completo en **Equipos → Todos** con la búsqueda vacía. [Preparar Windows y Visual Studio](docs/VISUAL-STUDIO.md) · [Preparar Docker](docker/README.md)
 
 En Windows con Docker Desktop en modo Linux x64, haz doble clic en **AbrirPortalDocker.cmd** cada día. El archivo inicia Docker Desktop si hace falta y abre el acceso en el puerto de esta copia. En una instalación nueva te pide confirmación para ejecutar `docker\Initialize-Demo.ps1`. También puedes crear un acceso directo a ese archivo y llamarlo **Abrir PortalPedidos**.
 
-El inicializador construye las aplicaciones .NET 10, prepara SQL Server Developer, aplica las migraciones y carga el catálogo y tres cuentas de demostración. Con los tres servicios saludables, configura la confianza del navegador en el certificado público de esa instalación y abre `https://localhost:8271/Account/Login`. La contraseña inicial de las cuentas se genera en `.docker-local/seed-password`. [Certificado y navegador](docker/README.md#certificados-y-navegador) · [Instalación con SQL Server y Visual Studio](docs/VISUAL-STUDIO.md)
+El inicializador construye las aplicaciones .NET 10, prepara SQL Server Developer, aplica las migraciones y carga el catálogo y tres cuentas de demostración. Con los tres servicios saludables, configura la confianza del navegador en el certificado público de esa instalación y abre `https://localhost:8271/Account/Login`. [Certificado y navegador](docker/README.md#certificados-y-navegador) · [Instalación con SQL Server y Visual Studio](docs/VISUAL-STUDIO.md)
 
 **Recorrido en una instalación recién preparada**
 
@@ -64,6 +66,12 @@ La solución utiliza ASP.NET Core MVC y Razor, Identity, Entity Framework Core y
 El servicio de borradores comprueba la cobertura dentro de la transacción que pone el pedido en cola. El procesador Outbox coordina los envíos y las consultas por referencia. Al aceptar un pedido, el simulador guarda el recibo y la reserva de existencias en una sola transacción. [Servicio de borradores](src/Portal.Infrastructure/Services/Orders/OrderDraftService.cs) · [Procesador Outbox](src/Portal.Infrastructure/Integration/OrderOutboxProcessor.cs) · [Servicio de pedidos del ERP](src/ErpSimulator.Api/Services/Orders/ErpOrderService.cs)
 
 ## Evidencia
+
+El 8 de diciembre se comprobó la instalación nueva, la actualización desde el esquema de `master` y el historial de cargos anteriores. En Windows, el administrador vio cinco equipos y un vendedor de Sur vio uno. Al abandonar Clientes, Kestrel registró 499 para la petición abandonada. La siguiente devolvió 200 y mostró C001–C010. La prueba de baja efectiva se hizo con cuentas sintéticas en una instalación aislada. [Resultados por entorno y por categoría ERP](docker/VALIDATION.md#cierre-del-8-de-diciembre-de-2026) · [Manual en PDF](docs/Manual-PortalPedidos.pdf) · [Manual editable en Word](docs/Manual-PortalPedidos.docx)
+
+![Roles y permisos en el portal Windows de demostración a 1440 × 900](docs/IMAGES/roles-windows.png)
+
+[Ver «Administrador» en móvil y tema oscuro](docs/IMAGES/roles-movil-oscuro.png)
 
 | Escenario reproducido en Docker | Resultado |
 |---|---|

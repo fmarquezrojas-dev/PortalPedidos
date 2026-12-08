@@ -1,0 +1,46 @@
+{
+  "portal": "https://localhost:7271",
+  "commit": "56310f7482fcb16d2730bf4630eb42a80710c5c8",
+  "clientes": [
+    {
+      "accion": "esperar",
+      "protocolo": "HTTP/2",
+      "estado": 200
+    },
+    {
+      "accion": "abandonar",
+      "protocolo": "HTTP/2",
+      "estado": 499
+    },
+    {
+      "accion": "volver",
+      "protocolo": "HTTP/2",
+      "estado": 200
+    }
+  ],
+  "codigosAlVolver": [
+    "C001",
+    "C002",
+    "C003",
+    "C004",
+    "C005",
+    "C006",
+    "C007",
+    "C008",
+    "C009",
+    "C010"
+  ],
+  "equiposAdministrador": [
+    "REV-CENTRO",
+    "REV-COSTA",
+    "REV-ORIENTE",
+    "REV-SIERRA",
+    "REV-SUR"
+  ],
+  "vendedorSur": {
+    "equipos": 1,
+    "fichaPropia": 200,
+    "fichaAjena": 404,
+    "usuarios": 403
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "orderId": "cc6c4ef4-dcc4-441b-b06b-6e49fc541753",
+  "chromium": "141.0.7390.37",
+  "lines": [
+    {
+      "ItemCode": "TP0500",
+      "UnitPrice": "14.4321",
+      "Quantity": "4.0000"
+    },
+    {
+      "ItemCode": "TP0498",
+      "UnitPrice": "12.3456",
+      "Quantity": "5.0000"
+    }
+  ],
+  "conflict": 409,
+  "operatorAccess": 403
+}

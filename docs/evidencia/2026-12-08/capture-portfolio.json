@@ -1,0 +1,62 @@
+{
+  "migration": "20261125234634_AddCustomerCoverages",
+  "overlap": [
+    200,
+    409
+  ],
+  "controlledClock": [
+    "2026-12-08T04:59:59.9990000Z denegado",
+    "2026-12-08T05:00:00.0000000Z permitido",
+    "2026-12-12T04:59:59.9990000Z permitido",
+    "2026-12-12T05:00:00.0000000Z denegado"
+  ],
+  "holderDraft": "c813431a-28cc-4eba-bf42-c9ca063858b2",
+  "correctedDraft": "a8af6e26-2ee6-4b79-9154-8728a8914118",
+  "revocation": {
+    "order": "a8af6e26-2ee6-4b79-9154-8728a8914118",
+    "http": 409,
+    "linesPreserved": 2,
+    "outbox": 0
+  },
+  "expiry": {
+    "order": "91d07ede-1ddf-4a11-9387-8bfb99e42296",
+    "http": 409,
+    "linesPreserved": 2,
+    "outbox": 0
+  },
+  "queuedOrder": "b645b07a-c391-4874-b502-00e617b17816",
+  "receipt": {
+    "ExternalOrderId": "SIM-d3c81482bb724bce9dff59aeaf1a08eb"
+  },
+  "reservation": 2,
+  "trace": {
+    "holder": "vendedor@portal.test",
+    "creator": "suplente@portal.test",
+    "team": "supervisor1",
+    "assignment": "3CE06D50-7623-492F-969B-D0ED273D15CE"
+  },
+  "audit": [
+    {
+      "Action": "CustomerPortfolio.Assigned"
+    },
+    {
+      "Action": "CustomerPortfolio.Assigned"
+    },
+    {
+      "Action": "CustomerPortfolio.CoverageGranted"
+    },
+    {
+      "Action": "CustomerPortfolio.CoverageRevoked"
+    },
+    {
+      "Action": "CustomerPortfolio.CoverageGranted"
+    },
+    {
+      "Action": "CustomerPortfolio.Reassigned"
+    }
+  ],
+  "pages": [
+    20,
+    3
+  ]
+}

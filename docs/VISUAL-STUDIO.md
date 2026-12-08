@@ -144,6 +144,8 @@ En la comprobación de cierre con Edge y la cuenta de administración de demostr
 
 En esta misma instalación, **Usuarios → Administrar usuario** permitió abrir **Finalizar asignación** y **Registrar cese** para una cuenta con cargo vigente y cerrar ambos formularios con el teclado. El navegador registró cero envíos en esos dos recorridos. Para confirmar un cese de prueba, utiliza cuentas sintéticas en una instalación aislada.
 
+El 8 de diciembre se repitió el recorrido en 7271 con los binarios Release de la copia limpia de `56310f7`. Esperar a Clientes devolvió 200. Al interrumpir la segunda carga y abrir Equipos, el servidor cerró la petición abandonada con 499. Volver a Clientes devolvió 200 con C001–C010. Con la cuenta de Sur, Equipos mostró un equipo y la ficha propia abrió con 200. La ficha ajena devolvió 404 y Usuarios devolvió 403. [Resultados de validación](../docker/VALIDATION.md#cierre-del-8-de-diciembre-de-2026)
+
 ## Comprobar una suplencia
 
 1. El valor predeterminado permite vender a cualquier cliente activo. Para probar la revocación en una instalación de desarrollo con cartera abierta, ejecuta este comando y reinicia el portal.

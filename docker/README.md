@@ -113,7 +113,7 @@ no root (1654); solo la tarea de preparación inicial necesita root para prepara
 El modo demo exige `PORTAL_DOCKER_DEMO=true`, `Development` y ejecución en contenedor.
 Carga una configuración separada y rechaza un servidor o nombre de base inesperado.
 `--demo-migrate` no funciona fuera de ese modo. No se aplican migraciones en cada arranque.
-Se aplican las migraciones del portal, incluida `AddCustomerCoverages`, y las del ERP.
+La instalación actual aplica nueve migraciones del portal y dos del ERP. Desde el esquema de `master` incorpora suplencias, cargos, historial laboral, escenarios de desarrollo y la descripción del permiso de recuperación. La carga de los trece cargos forma parte del esquema. La carga comercial de equipos es opcional. [Resultado de instalación y actualización](VALIDATION.md#cierre-del-8-de-diciembre-de-2026)
 
 La preparación ejecuta, por orden:
 
@@ -197,7 +197,7 @@ El script prepara una copia en la carpeta temporal, elige un puerto libre y crea
 
 La muestra agrega 500 clientes, 500 productos y sus existencias al ERP simulado. Se ejecutan las pruebas HTTP, la captura con JavaScript, dos sesiones de edición y la pérdida de respuesta tras aceptar. Los casos que interrumpen o reconfiguran el ERP se ejecutan en secuencia. El ejecutor restaura la configuración de la falla y detiene sus servicios al finalizar. La carpeta temporal, las imágenes y los volúmenes conservan la ejecución para inspeccionarla.
 
-Los informes JSON se copian a `artifacts/portalpedidos-capture-*/`. Incluyen conteos y bytes del HTML y las búsquedas, tiempos observados, precios, intentos de integración, referencia ERP y diferencias de reserva. El [workflow de captura](../.github/workflows/capture.yml) está configurado con `-MeasureBaseline` para adjuntar los JSON de captura. La configuración privada y las cookies quedan en la carpeta temporal. [Resultados y método de medición](VALIDATION.md#captura-de-pedidos).
+Los informes JSON se copian a `artifacts/portalpedidos-capture-*/`. Incluyen conteos y bytes del HTML y las búsquedas, tiempos observados, precios, intentos de integración, referencia ERP y diferencias de reserva. El [workflow de captura](../.github/workflows/capture.yml) ejecuta `-MeasureBaseline -Portfolio` y adjunta los JSON de captura, actualización, atención y cartera. La configuración privada y las cookies quedan en la carpeta temporal. [Resultados y método de medición](VALIDATION.md#captura-de-pedidos).
 
 Para repetir solo la respuesta perdida, entra en la copia temporal que imprimió el ejecutor. Cada ejecución crea un pedido y reserva siete unidades de TP0400 en esa copia.
 
