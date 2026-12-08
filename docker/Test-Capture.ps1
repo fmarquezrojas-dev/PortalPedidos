@@ -2,6 +2,7 @@
 param(
     [string]$Python = 'python',
     [ValidateRange(0, 65535)][int]$Port = 0,
+    [string]$Subnet,
     [switch]$MeasureBaseline,
     [switch]$Operational,
     [switch]$Portfolio
@@ -55,6 +56,9 @@ try {
     $env:PORTAL_HTTPS_PORT = "$Port"
     @("COMPOSE_PROJECT_NAME=$project", "PORTAL_HTTPS_PORT=$Port") | Set-Content .env -Encoding ascii
     Write-Host "Copia privada de prueba $run (HTTPS $Port)"
+    if ($Subnet) {
+        Run docker network create --subnet $Subnet --label "com.docker.compose.project=$project" --label "com.docker.compose.network=default" "${project}_default"
+    }
     if ($MeasureBaseline) {
         Run git -c "safe.directory=$source" -C $source archive -o "$run/baseline.zip" c53707c
         Expand-Archive -LiteralPath baseline.zip -DestinationPath $run
