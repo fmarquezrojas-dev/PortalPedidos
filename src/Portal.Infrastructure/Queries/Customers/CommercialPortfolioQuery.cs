@@ -23,7 +23,7 @@ public sealed class CommercialPortfolioQuery(PortalDbContext db, ICurrentUser ac
         select new Member
         {
             Id = m.Id, UserId = u.Id, Email = u.Email ?? u.UserName!, TeamId = t.Id,
-            Team = t.Name, SupervisorId = t.SupervisorUserId,
+            Team = t.Name, SupervisorId = t.SupervisorUserId ?? "",
             Problem = m.LeftAtUtc != null ? "Membresía finalizada" : !t.IsActive ? "Equipo inactivo" :
                 !u.IsActive ? "Cuenta inactiva" : !ActiveUsers(AppRoles.Seller).Contains(u.Id) ? "Sin rol vendedor" : null
         };

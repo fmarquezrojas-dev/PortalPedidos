@@ -7,6 +7,9 @@ public class OutboxMessage
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    // Identifica los ejemplos de inspección creados por la carga local de desarrollo.
+    public string? DevelopmentScenario { get; set; }
+
     public Guid OrderId { get; set; }
 
     public Guid IdempotencyKey { get; set; }

@@ -26,8 +26,7 @@ public sealed class SalesTeamConfiguration
             .IsRequired();
 
         builder.Property(team => team.SupervisorUserId)
-            .HasMaxLength(450)
-            .IsRequired();
+            .HasMaxLength(450);
 
         builder.Property(team => team.RowVersion)
             .IsRowVersion();

@@ -17,6 +17,10 @@
 }
 
 <div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Seguimiento de envíos", $"Integración del pedido #{message.PublicNumber}", "", "cable"))' />
+
+    @if (message.Category.HasValue) { <p><strong>@OperationalAttentionDisplay.Label(message.Category.Value)</strong></p> }
+    @if (message.DevelopmentScenario != null) { <p class="alert alert-info">Demo · @message.DevelopmentScenario. Escenario de inspección con envío automático en pausa.</p> }
     @if (message.Status == IntegrationStatus.DeadLetter &&
         message.LastErrorCode is "ERP_LOOKUP_EXHAUSTED" or "ERP_RESULT_UNRESOLVED" or
             "ERP_IDEMPOTENCY_CONFLICT" or "ERP_REMOTE_PAYLOAD_MISMATCH")
@@ -33,10 +37,7 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <p class="section-kicker">SEGUIMIENTO DE ENVÍOS</p>
-            <h1 class="h3 mb-2">
-                Integración del pedido #@message.PublicNumber
-            </h1>
+
 
             <span class="badge @IntegrationStatusDisplay.CssClass(message.Status)">
                 @IntegrationStatusDisplay.Label(message.Status)

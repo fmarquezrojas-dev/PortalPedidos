@@ -164,7 +164,7 @@ def exercise(demo, config, migration):
     ]:
         assert people[alias].request(path)[0] == expected, (alias, path)
     status, _, html = people["supervisor2"].request("/TeamPortfolio?filter=Expiring")
-    assert status == 200 and "Clientes encontrados · 0" in html and "TC0150" not in html
+    assert status == 200 and "No hay clientes con estos filtros." in html and "TC0150" not in html
     assert not json.loads(people["ajeno"].request("/Orders/SearchCustomers?term=TC0150")[2])["items"]
     assert "TC0150" not in people["ajeno"].request("/Orders/Create?customerId="+customer)[2]
     assert len(json.loads(admin.request("/Orders/SearchCustomers?term=TC0153")[2])["items"]) == 1

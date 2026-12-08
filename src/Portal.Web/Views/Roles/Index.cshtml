@@ -4,6 +4,7 @@
 
 @{
     ViewData["Title"] = "Roles del portal";
+    var route = new Dictionary<string, string> { ["search"] = ViewData["Search"] as string ?? "" };
 
     int definedRoles = Model.Count(item => item.IsRecognized);
 
@@ -18,81 +19,16 @@
 
     bool hasUnknownRoles = Model.Any(
         item => !item.IsRecognized);
+
+    string Access(Portal.Application.DTOs.Security.RoleDirectoryItemDto role) =>
+        !role.IsRecognized ? "No definido" : role.AccessConfigured ? "Configurados" : "Sin permisos específicos";
 }
 
 <div class="container-fluid py-4">
-    <div class="d-flex flex-wrap justify-content-between
-                align-items-start gap-3 mb-4">
-        <div>
-            <p class="section-kicker">SEGURIDAD Y ACCESOS</p>
-            <h1 class="h3 mb-2">
-                Roles del portal
-            </h1>
+    <partial name="_Hero" model='@(("Control de acceso", "Roles y permisos", "Consulta el alcance de cada rol y las cuentas que lo tienen asignado.", "key-round"))' />
 
-            <p class="text-muted mb-0">
-                Consulta las responsabilidades y las asignaciones
-                actuales de los roles de PortalPedidos.
-            </p>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2">
-            <a asp-controller="Users"
-               asp-action="Index"
-               class="btn btn-outline-secondary">
-                Ver usuarios
-            </a>
-
-            <a asp-controller="Roles"
-               asp-action="Index"
-               class="btn btn-outline-primary">
-                Actualizar listado
-            </a>
-        </div>
-    </div>
-
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Roles definidos
-                    </div>
-
-                    <div class="h2 mb-0">
-                        @definedRoles
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Roles definidos registrados
-                    </div>
-
-                    <div class="h2 mb-0">
-                        @registeredDefinedRoles
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">
-                        Roles sin permisos específicos
-                    </div>
-
-                    <div class="h2 mb-0">
-                        @pendingAccessRoles
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <partial name="_RoleTabs" />
+    <partial name="_Metrics" model='@(new[] { ("Roles definidos", definedRoles), ("Registrados", registeredDefinedRoles), ("Sin permisos específicos", pendingAccessRoles) })' />
 
     @if (hasUnregisteredRoles)
     {
@@ -112,41 +48,16 @@
         </div>
     }
 
-    <div class="alert alert-info" role="status">
-        <strong>
-            El registro de un rol y sus permisos son independientes.
-        </strong>
-
-        <p class="mb-0 mt-2">
-            La columna Accesos indica si el rol concede permisos específicos.
-            Una cuenta con varios roles reúne los permisos de cada uno.
-        </p>
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-header bg-white">
-            <h2 class="h5 mb-0">
-                Responsabilidades y asignaciones
-            </h2>
-        </div>
-
-        <div class="card-body">
+    <section class="register compact-list" aria-labelledby="list-title">
+        <partial name="_ListTools" model='@(new ListToolbar("Responsabilidades y asignaciones", Model.Count, "Buscar rol…", route, HasFilters: false))' />
             @if (Model.Count == 0)
             {
-                <div class="text-center border rounded p-4">
-                    <h3 class="h6">
-                        No hay roles para mostrar
-                    </h3>
-
-                    <p class="text-muted mb-0">
-                        El catálogo de roles no contiene registros.
-                    </p>
-                </div>
+                <partial name="_EmptyList" model='@(("No hay roles para mostrar", "Revisa los términos de búsqueda o actualiza el listado.", !string.IsNullOrEmpty(route["search"])))' />
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                <div class="tablebox">
+                    <table class="roles-table">
                         <caption class="small text-muted">
                             Una misma cuenta puede pertenecer
                             a varios roles. Los usuarios activos
@@ -163,93 +74,50 @@
                                     Responsabilidad
                                 </th>
 
-                                <th scope="col">
-                                    Registro
-                                </th>
+                                <th scope="col">Usuarios asignados</th>
 
                                 <th scope="col">
                                     Accesos
                                 </th>
 
-                                <th scope="col" class="text-end">
-                                    Usuarios asignados
-                                </th>
-
-                                <th scope="col" class="text-end">
-                                    Usuarios activos
-                                </th>
+                                <th scope="col" class="action-col"><span class="sr">Detalle</span></th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            @foreach (var item in Model)
+                            @for (var i = 0; i < Model.Count; i++)
                             {
+                                var item = Model[i];
+                                string target = $"#rol-{i}";
                                 <tr>
-                                    <th scope="row">
-                                        <div class="fw-semibold">
-                                            @item.DisplayName
-                                        </div>
-
-                                        <div class="small text-muted
-                                                    fw-normal">
-                                            @item.Name
-                                        </div>
-                                    </th>
+                                    <td><partial name="_RecordName" model='@((item.DisplayName, item.Name, "key-round", "violet", target))' /></td>
 
                                     <td>
                                         @item.Description
                                     </td>
 
-                                    <td class="text-nowrap">
-                                        @if (item.IsRegistered)
-                                        {
-                                            <span class="badge bg-success">
-                                                Registrado
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-warning text-dark">
-                                                Pendiente
-                                            </span>
-                                        }
-                                    </td>
-
-                                    <td>
-                                        @if (!item.IsRecognized)
-                                        {
-                                            <span class="badge bg-secondary">
-                                                No definido
-                                            </span>
-                                        }
-                                        else if (item.AccessConfigured)
-                                        {
-                                            <span class="badge bg-primary">
-                                                Configurados
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-warning text-dark">
-                                                Sin permisos específicos
-                                            </span>
-                                        }
-                                    </td>
-
-                                    <td class="text-end">
-                                        @item.AssignedUserCount
-                                    </td>
-
-                                    <td class="text-end">
-                                        @item.ActiveAssignedUserCount
-                                    </td>
+                                    <td class="cell-text"><strong>@item.AssignedUserCount</strong><small class="secondary-line">Activos · @item.ActiveAssignedUserCount</small></td>
+                                    <td><span class="chip @(!item.IsRecognized ? "gray" : item.AccessConfigured ? "blue" : "orange")">@Access(item)</span>
+                                        <small class="secondary-line">@(item.IsRegistered ? "Registrado" : "Registro pendiente")</small></td>
+                                    <td><a href="@target" class="details" data-local-detail aria-haspopup="dialog" aria-label="Ver rol @item.DisplayName"><partial name="_Icon" model='@("chevron-right")' /></a></td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
             }
-        </div>
+    </section>
+    <div class="module-actions"><a class="button secondary" asp-action="Index" asp-all-route-data="route">Actualizar listado</a>
+        <a asp-controller="Users" asp-action="Index" class="button secondary">Ver usuarios</a></div>
+    <div class="alert alert-info" role="status">
+        <strong>
+            El registro de un rol y sus permisos son independientes.
+        </strong>
+
+        <p class="mb-0 mt-2">
+            La columna Accesos indica si el rol concede permisos específicos.
+            Una cuenta con varios roles reúne los permisos de cada uno.
+        </p>
     </div>
 
     <div class="small text-muted mt-3">
@@ -257,3 +125,20 @@
         a administradores activos.
     </div>
 </div>
+@for (var i = 0; i < Model.Count; i++)
+{
+    var role = Model[i];
+    <section id="rol-@i" class="local-detail register panel-body">
+        <div class="detail-icon violet"><partial name="_Icon" model='@("key-round")' /></div>
+        <h2 tabindex="-1" data-panel-heading>@role.DisplayName</h2>
+        <p>@role.Description</p>
+        <dl class="info"><dt>Rol</dt><dd>@role.Name</dd></dl>
+        <dl class="info"><dt>Registro</dt><dd>@(role.IsRegistered ? "Registrado" : "Pendiente")</dd></dl>
+        <dl class="info"><dt>Accesos</dt><dd>@Access(role)</dd></dl>
+        <dl class="info"><dt>Usuarios asignados</dt><dd>@role.AssignedUserCount</dd></dl>
+        <dl class="info"><dt>Usuarios activos</dt><dd>@role.ActiveAssignedUserCount</dd></dl>
+        <a href="#list-title" class="button secondary inline-back">Volver a roles</a>
+    </section>
+}
+<partial name="_Drawer" />
+@section Scripts { <script src="~/js/list-drawer.js" asp-append-version="true"></script> }

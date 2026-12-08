@@ -9,7 +9,7 @@ using Portal.Infrastructure.Identity;
 
 namespace Portal.Web.Controllers;
 
-[Authorize(Roles = AppRoles.Admin + "," + AppRoles.Operator)]
+[Authorize(Roles = AppRoles.AuditRoles)]
 [ResponseCache(
     NoStore = true,
     Location = ResponseCacheLocation.None)]
@@ -24,8 +24,16 @@ public class AuditController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] AuditSearchDto filters,
+        [FromQuery] string? responsible,
         CancellationToken cancellationToken = default)
     {
+        if (!string.IsNullOrEmpty(responsible))
+        {
+            if (responsible.StartsWith("account:", StringComparison.Ordinal))
+                filters.ActorUserId = responsible["account:".Length..];
+            else
+                filters.ActorType = responsible;
+        }
         if (!ModelState.IsValid)
         {
             Response.StatusCode = 400;
@@ -62,7 +70,8 @@ public class AuditController : Controller
                 return NotFound();
             }
 
-            return View(model);
+            return Request.Query["panel"] == "1"
+                ? PartialView("_Event", model) : View(model);
         }
         catch (UnauthorizedAccessException)
         {

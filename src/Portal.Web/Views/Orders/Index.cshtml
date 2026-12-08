@@ -4,12 +4,10 @@
 @using System.Globalization
 @using Portal.Domain.Enums
 @using Portal.Web.Formatting
-@using Portal.Web.Security
-
-@inject Microsoft.AspNetCore.Authorization.IAuthorizationService AuthorizationService
 
 @{
     var culture = CultureInfo.GetCultureInfo("es-PE");
+    var listUrl = Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Context.Request);
 
     string pageTitle = Model.ShowsAllOrders
         ? "Pedidos"
@@ -18,257 +16,76 @@
             : "Mis pedidos";
 
     string pageDescription = Model.ShowsAllOrders
-        ? "Consulta los pedidos registrados en el portal."
+        ? "Revisa cada pedido, su importe y el estado de atención."
         : Model.ShowsTeamOrders
             ? "Consulta tus pedidos y los atribuidos a los equipos activos que supervisas."
             : "Consulta los pedidos registrados con tu cuenta.";
 
     ViewData["Title"] = pageTitle;
 
-    bool canCreateOrders = (await AuthorizationService.AuthorizeAsync(
-        User,
-        null,
-        AppPolicies.CreateOrders)).Succeeded;
+    var route = new Dictionary<string, string> {
+        ["search"] = Model.Search, ["status"] = Model.Status?.ToString() ?? "",
+        ["from"] = Model.From?.ToString("yyyy-MM-dd") ?? "", ["to"] = Model.To?.ToString("yyyy-MM-dd") ?? "",
+        ["pageSize"] = Model.PageSize.ToString()
+    };
+    Dictionary<string, string> TabRoute(OrderStatus? status) =>
+        new(route) { ["status"] = status?.ToString() ?? "" };
 }
 
 <div class="container-fluid py-4">
-    <div class="mb-4">
-        <p class="section-kicker">GESTIÓN DE PEDIDOS</p>
-            <h1 class="h3 mb-1">@pageTitle</h1>
+    <partial name="_Hero" model='@(("Gestión de ventas", pageTitle, pageDescription, "shopping-bag"))' />
 
-        <p class="text-muted mb-0">
-            @pageDescription
-        </p>
-    </div>
-
-    @if (canCreateOrders)
-    {
-        <div class="mb-3">
-            <a asp-controller="Orders"
-               asp-action="Create"
-               class="btn btn-primary">
-                Nuevo pedido
-            </a>
-        </div>
-    }
-
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
-            <form asp-controller="Orders"
-                  asp-action="Index"
-                  method="get"
-                  class="row g-3 align-items-end mb-4">
-
-                <div class="col-md-6">
-                    <label for="search" class="form-label">
-                        Número de pedido o cliente
-                    </label>
-
-                    <input id="search"
-                           name="search"
-                           value="@Model.Search"
-                           maxlength="100"
-                           class="form-control"
-                           placeholder="Ejemplo: 1001 o Ferretería Central" />
-                </div>
-
-                <div class="col-md-3">
-                    <label for="status" class="form-label">
-                        Estado
-                    </label>
-
-                    <select id="status"
-                            name="status"
-                            class="form-select">
-                        <option value="">Todos los estados</option>
-
-                        @foreach (var state in Enum.GetValues<OrderStatus>())
-                        {
-                            if (Model.Status == state)
-                            {
-                                <option value="@state" selected>
-                                    @OrderStatusDisplay.Label(state)
-                                </option>
-                            }
-                            else
-                            {
-                                <option value="@state">
-                                    @OrderStatusDisplay.Label(state)
-                                </option>
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="col-md-3"><label for="from" class="form-label">Creado desde · Perú</label><input type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" max="9998-12-31" class="form-control" /></div>
-                <div class="col-md-3"><label for="to" class="form-label">Creado hasta · Perú</label><input type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" max="9998-12-31" class="form-control" /></div>
-                <div class="col-md-6 d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        Buscar
-                    </button>
-
-                    <a asp-controller="Orders"
-                       asp-action="Index"
-                       class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
-                </div>
-            </form>
-
-            <div class="d-flex flex-wrap gap-2 mb-3">
-                <a asp-action="Index" asp-route-status="Draft" class="btn btn-sm btn-outline-secondary">Borradores</a>
-                <a asp-action="Index" asp-route-status="Queued" class="btn btn-sm btn-outline-secondary">Por confirmar</a>
-                <a asp-action="Index" asp-route-status="Rejected" class="btn btn-sm btn-outline-secondary">Rechazados</a>
-                @if (Model.TotalCount <= 2000 && Model.TotalCount > 0)
-                {
-                    <a asp-action="Export" asp-route-search="@Model.Search" asp-route-status="@Model.Status" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-primary ms-sm-auto">Exportar resultados CSV</a>
-                }
-                else if (Model.TotalCount > 2000) { <span class="small text-muted align-self-center">Reduce los resultados a 2000 pedidos para exportar.</span> }
-            </div>
-            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-                <span class="text-muted">
-                    Pedidos encontrados: @Model.TotalCount
-                </span>
-
-                <span class="small text-muted">
-                    Importes referenciales sin impuestos
-                </span>
-            </div>
-
+    <partial name="_Metrics" model='@(new[] { ("Pedidos registrados", Model.MatchingCount), ("Confirmados", Model.ConfirmedCount), ("Pendientes", Model.QueuedCount) })' />
+    <section class="register compact-list" aria-labelledby="list-title">
+        <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+        <partial name="_ListTools" model='@(new ListToolbar("Listado de pedidos", Model.MatchingCount, "Buscar pedido…", route))' />
+        <div class="tabwrap"><nav class="tabs" aria-label="Estado del pedido">
+            <a class="tab" asp-action="Index" asp-all-route-data="TabRoute(null)" aria-current="@(!Model.Status.HasValue ? "page" : null)">Todos</a>
+            @foreach (var state in Enum.GetValues<OrderStatus>())
+            {
+                <a class="tab" asp-action="Index" asp-all-route-data="TabRoute(state)" aria-current="@(Model.Status == state ? "page" : null)">@OrderStatusDisplay.Label(state)</a>
+            }
+        </nav></div>
             @if (Model.Items.Count == 0)
             {
-                <div class="text-center border rounded p-5">
-                    <h2 class="h5">
-                        No hay pedidos para mostrar
-                    </h2>
-
-                    @if (!string.IsNullOrWhiteSpace(Model.Search) ||
-                         Model.Status.HasValue || Model.From.HasValue || Model.To.HasValue)
-                    {
-                        <p class="text-muted mb-0">
-                            Revisa las fechas o prueba con otro cliente, número o estado.
-                        </p>
-                    }
-                    else if (Model.ShowsTeamOrders)
-                    {
-                        <p class="text-muted mb-0">
-                            Aquí aparecerán tus pedidos y los atribuidos
-                            a los equipos activos que supervisas.
-                        </p>
-                    }
-                    else
-                    {
-                        <p class="text-muted mb-0">
-                            Los pedidos disponibles para tu cuenta
-                            aparecerán aquí.
-                        </p>
-                    }
-                </div>
+                bool filtered = !string.IsNullOrWhiteSpace(Model.Search) || Model.Status.HasValue || Model.From.HasValue || Model.To.HasValue;
+                string message = filtered ? "Revisa las fechas o prueba con otro cliente, número o estado."
+                    : Model.ShowsTeamOrders ? "Aquí aparecerán tus pedidos y los atribuidos a los equipos activos que supervisas."
+                    : "Los pedidos disponibles para tu cuenta aparecerán aquí.";
+                <partial name="_EmptyList" model='@(("No hay pedidos para mostrar", message, filtered))' />
             }
-            else
+        else
+        {
+            <div class="tablebox"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Importe ref.</th><th>Estado</th><th class="action-col"><span class="sr">Detalle</span></th></tr></thead>
+            <tbody>@foreach (var item in Model.Items)
             {
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead>
-                            <tr>
-                                <th scope="col">Pedido</th>
-                                <th scope="col">Cliente</th>
-                                <th scope="col">Fecha · Perú</th>
-                                <th scope="col">Estado</th>
-
-                                <th scope="col" class="text-end">
-                                    Importe ref.
-                                </th>
-
-                                <th scope="col" class="text-end">
-                                    Acción
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach (var item in Model.Items)
-                            {
-                                <tr>
-                                    <td class="fw-semibold text-nowrap">
-                                        #@item.PublicNumber
-                                    </td>
-
-                                    <td>
-                                        <div>@item.CustomerName</div>
-
-                                        <div class="small text-muted">
-                                            @item.CustomerCode
-                                        </div>
-                                    </td>
-
-                                    <td class="text-nowrap">
-                                        @PortalDateTime.Format(item.CreatedAtUtc)
-                                    </td>
-
-                                    <td>
-                                        <partial name="_OrderStatus"
-                                                 model="item.Status" />
-                                    </td>
-
-                                    <td class="text-end text-nowrap">
-                                        @item.Currency
-                                        @item.Subtotal.ToString("N2", culture)
-                                    </td>
-
-                                    <td class="text-end">
-                                        <a asp-controller="Orders"
-                                           asp-action="Details"
-                                           asp-route-id="@item.Id"
-                                           class="btn btn-sm btn-outline-primary">
-                                            Ver detalle
-                                        </a>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
-                <span class="text-muted">
-                    Página @Model.PageNumber de @Model.TotalPages
-                </span>
-
-                <div class="d-flex gap-2">
-                    @if (Model.HasPreviousPage)
-                    {
-                        <a asp-controller="Orders"
-                           asp-action="Index"
-                           asp-route-search="@Model.Search"
-                           asp-route-status="@Model.Status"
-                           asp-route-pageNumber="@(Model.PageNumber - 1)"
-                           asp-route-pageSize="@Model.PageSize"
-                           asp-route-from="@Model.From?.ToString("yyyy-MM-dd")"
-                           asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"
-                           class="btn btn-outline-primary">
-                            Anterior
-                        </a>
-                    }
-
-                    @if (Model.HasNextPage)
-                    {
-                        <a asp-controller="Orders"
-                           asp-action="Index"
-                           asp-route-search="@Model.Search"
-                           asp-route-status="@Model.Status"
-                           asp-route-pageNumber="@(Model.PageNumber + 1)"
-                           asp-route-pageSize="@Model.PageSize"
-                           asp-route-from="@Model.From?.ToString("yyyy-MM-dd")"
-                           asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"
-                           class="btn btn-outline-primary">
-                            Siguiente
-                        </a>
-                    }
-                </div>
-            </div>
-        </div>
+                var returnUrl = $"{listUrl}#pedido-{item.Id}";
+                <tr id="pedido-@item.Id"><td><div class="cell-main"><span class="cell-icon blue"><partial name="_Icon" model='@("shopping-bag")' /></span><div>
+                    <strong><a class="record-link" asp-action="Details" asp-route-id="@item.Id" asp-route-returnUrl="@returnUrl">#@item.PublicNumber</a></strong><small class="secondary-line">@PortalDateTime.Format(item.CreatedAtUtc) · Perú</small>
+                </div></div></td>
+                <td><div class="cell-text"><strong>@item.CustomerName</strong><small class="secondary-line">@item.CustomerCode</small></div></td>
+                <td class="text-nowrap">@item.Currency @item.Subtotal.ToString("N2", culture)</td><td><partial name="_OrderStatus" model="item.Status" /></td>
+                <td><a class="details" asp-action="Details" asp-route-id="@item.Id" asp-route-returnUrl="@returnUrl" aria-label="Ver detalle del pedido #@item.PublicNumber"><partial name="_Icon" model='@("chevron-right")' /></a></td></tr>
+            }</tbody></table></div>
+        }
+        <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize, route))' />
+    </section>
+    <div class="module-actions">
+        <span class="secondary-line">Importes referenciales sin impuestos</span>
+        @if (Model.TotalCount > 0 && Model.TotalCount <= 2000)
+        { <a asp-action="Export" asp-all-route-data="route" class="button secondary"><partial name="_Icon" model='@("download")' />Exportar resultados CSV</a> }
+        else if (Model.TotalCount > 2000) { <span class="secondary-line">Reduce los resultados a 2000 pedidos para exportar.</span> }
     </div>
 </div>
+<section id="advanced" class="filter-panel register panel-body">
+    <h2 tabindex="-1" data-panel-heading>Filtros de búsqueda</h2>
+    <form asp-action="Index" method="get"><div class="fields">
+        <label class="field full">Búsqueda<input type="search" name="search" maxlength="100" value="@Model.Search" /></label>
+        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+        <label class="field full">Estado<select name="status"><option value="">Todos los estados</option>@foreach (var state in Enum.GetValues<OrderStatus>()) { <option value="@state" selected="@(Model.Status == state)">@OrderStatusDisplay.Label(state)</option> }</select></label>
+        <label class="field">Creado desde · Perú<input name="from" type="date" value="@route["from"]" max="9998-12-31" /></label>
+        <label class="field">Creado hasta · Perú<input name="to" type="date" value="@route["to"]" max="9998-12-31" /></label>
+    </div><div class="form-actions"><a asp-action="Index" class="button textbtn">Limpiar</a><button class="button primary" type="submit">Aplicar filtros</button></div></form>
+</section>
+<partial name="_Drawer" />
+@section Scripts { <script src="~/js/list-drawer.js" asp-append-version="true"></script> }

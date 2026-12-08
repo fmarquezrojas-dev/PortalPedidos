@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Portal.Application.DTOs.Security;
 namespace Portal.Web.Models.Users;
 public sealed class CreateManagedUserViewModel
 {
@@ -15,6 +16,7 @@ public sealed class CreateManagedUserViewModel
 }
 public sealed class EditManagedUserViewModel
 {
+    [BindNever, ValidateNever] public ManagedUserEditDto? Profile { get; set; }
     [Required, StringLength(450)] public string Id { get; set; } = "";
     [Required, StringLength(256)] public string ExpectedConcurrencyStamp { get; set; } = "";
     public bool IsActive { get; set; }

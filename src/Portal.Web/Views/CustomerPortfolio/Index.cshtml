@@ -7,6 +7,7 @@
 
 @{
     ViewData["Title"] = "Cartera comercial";
+    var listUrl = Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Context.Request);
 
     var customerStates = new List<SelectListItem>
     {
@@ -39,153 +40,32 @@
         }
     };
 
-    var previousRoute = new Dictionary<string, string>
-    {
-        ["Filters.Search"] = Model.Filters.Search ?? "",
-        ["Filters.SellerSearch"] = Model.Filters.SellerSearch ?? "",
-        ["Filters.TeamSearch"] = Model.Filters.TeamSearch ?? "",
-        ["Filters.CustomerIsActive"] =
-            Model.Filters.CustomerIsActive?.ToString() ?? "",
-        ["Filters.AssignmentStatus"] =
-            Model.Filters.AssignmentStatus?.ToString() ?? "",
-        ["Filters.PageNumber"] = (Model.PageNumber - 1).ToString()
-    };
+    var route = new Dictionary<string, string> { ["Filters.Search"] = Model.Filters.Search ?? "", ["Filters.SellerSearch"] = Model.Filters.SellerSearch ?? "", ["Filters.TeamSearch"] = Model.Filters.TeamSearch ?? "", ["Filters.CustomerIsActive"] = Model.Filters.CustomerIsActive?.ToString() ?? "", ["Filters.AssignmentStatus"] = Model.Filters.AssignmentStatus?.ToString() ?? "" };
 
-    var nextRoute = new Dictionary<string, string>(previousRoute)
-    {
-        ["Filters.PageNumber"] = (Model.PageNumber + 1).ToString()
-    };
 }
 
 <div class="container-fluid py-4">
-    <div class="d-flex flex-wrap justify-content-between
-        align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">GESTIÓN DE CARTERA</p>
-            <h1 class="h3 mb-2">Cartera comercial</h1>
+    <partial name="_Hero" model='@(("Gestión de cartera", "Cartera comercial", "Consulta responsables, equipos y asignaciones que requieren revisión.", "briefcase-business"))' />
+    <partial name="_Metrics" model='@(new[] { ("Cuentas comerciales", Model.TotalCount), ("Clientes activos", Model.ActiveCustomers), ("Sin responsable", Model.UnassignedCustomers) })' />
 
-            <p class="text-muted mb-0">
-                Consulta responsables, equipos y asignaciones
-                que requieren revisión.
-            </p>
-        </div>
-
-        <a asp-controller="Customers"
-           asp-action="Index"
-           class="btn btn-outline-secondary">
-            Volver al directorio
-        </a>
-    </div>
-
-    <div class="alert alert-info" role="status">
-        La asignación comercial y la disponibilidad para pedidos
-        se muestran por separado. Cambiar un responsable no transfiere
-        la propiedad de los pedidos existentes.
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form asp-controller="CustomerPortfolio"
-                  asp-action="Index"
-                  method="get"
-                  class="row g-3 mb-4">
-
-                <div class="col-lg-4">
-                    <label asp-for="Filters.Search" class="form-label">
-                        Cliente
-                    </label>
-
-                    <input asp-for="Filters.Search"
-                           maxlength="100"
-                           class="form-control"
-                           placeholder="Código ERP o nombre" />
-                </div>
-
-                <div class="col-lg-4">
-                    <label asp-for="Filters.SellerSearch" class="form-label">
-                        Responsable
-                    </label>
-
-                    <input asp-for="Filters.SellerSearch"
-                           maxlength="256"
-                           class="form-control"
-                           placeholder="Parte del correo del vendedor" />
-                </div>
-
-                <div class="col-lg-4">
-                    <label asp-for="Filters.TeamSearch" class="form-label">
-                        Equipo
-                    </label>
-
-                    <input asp-for="Filters.TeamSearch"
-                           maxlength="100"
-                           class="form-control"
-                           placeholder="Código o nombre del equipo" />
-                </div>
-
-                <div class="col-lg-4">
-                    <label asp-for="Filters.CustomerIsActive"
-                           class="form-label">
-                        Estado del cliente
-                    </label>
-
-                    <select asp-for="Filters.CustomerIsActive"
-                            asp-items="customerStates"
-                            class="form-select">
-                    </select>
-                </div>
-
-                <div class="col-lg-4">
-                    <label asp-for="Filters.AssignmentStatus"
-                           class="form-label">
-                        Situación de la asignación
-                    </label>
-
-                    <select asp-for="Filters.AssignmentStatus"
-                            asp-items="assignmentStates"
-                            class="form-select">
-                    </select>
-                </div>
-
-                <div class="col-lg-4 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        Buscar
-                    </button>
-
-                    <a asp-controller="CustomerPortfolio"
-                       asp-action="Index"
-                       class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
-                </div>
-            </form>
-
-            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-                <span class="text-muted">
-                    Clientes encontrados: @Model.TotalCount
-                </span>
-
-                <span class="small text-muted">
-                    @Model.PageSize registros por página
-                </span>
-            </div>
-
+    <section class="register" aria-labelledby="list-title">
+        <partial name="_ListTools" model='@(new ListToolbar("Cuentas comerciales", Model.TotalCount, "Buscar cliente…", route, SearchKey: "Filters.Search"))' />
+        <div class="tabwrap"><nav class="tabs" aria-label="Situación de la asignación">
+            @foreach (var option in assignmentStates)
+            {
+                var values = new Dictionary<string, string>(route) { ["Filters.AssignmentStatus"] = option.Value };
+                <a asp-action="Index" asp-all-route-data="values" class="tab"
+                   aria-current="@(option.Value == route["Filters.AssignmentStatus"] ? "page" : null)">@option.Text</a>
+            }
+        </nav></div>
             @if (Model.Items.Count == 0)
             {
-                <div class="border rounded text-center p-5">
-                    <h2 class="h5">No hay clientes para mostrar</h2>
-
-                    <p class="text-muted mb-0">
-                        @(Model.HasFilters
-                            ? "Prueba con otros filtros."
-                            : "No hay clientes disponibles en el catálogo del portal.")
-                    </p>
-                </div>
+                <partial name="_EmptyList" model='@(("No hay clientes para mostrar", Model.HasFilters ? "Prueba con otros filtros." : "No hay clientes disponibles en el catálogo del portal.", Model.HasFilters))' />
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
+                <div class="tablebox">
+                    <table class="portfolio-table">
                         <caption class="visually-hidden">
                             Clientes, disponibilidad para pedidos
                             y asignación comercial actual.
@@ -194,28 +74,25 @@
                         <thead>
                             <tr>
                                 <th scope="col">Cliente</th>
-                                <th scope="col">Estado</th>
-                                <th scope="col">Pedidos</th>
-                                <th scope="col">Responsable y equipo</th>
+                                <th scope="col" class="list-secondary">Estado</th>
+                                <th scope="col" class="list-secondary">Pedidos</th>
+                                <th scope="col" class="list-secondary">Responsable y equipo</th>
                                 <th scope="col">Asignación</th>
-                                <th scope="col">Asignado · Perú</th>
-                                <th scope="col" class="text-end">Acción</th>
+                                <th scope="col" class="list-secondary">Asignado · Perú</th>
+                                <th scope="col" class="action-col"><span class="sr">Ficha</span></th>
                             </tr>
                         </thead>
 
                         <tbody>
                             @foreach (var item in Model.Items)
                             {
-                                <tr>
+                                var returnUrl = $"{listUrl}#cliente-{item.CustomerId}";
+                                <tr id="cliente-@item.CustomerId">
                                     <td>
-                                        <div class="fw-semibold">
-                                            @item.CustomerCode
-                                        </div>
-
-                                        <div>@item.CustomerName</div>
+                                        <partial name="_RecordName" model='@((item.CustomerName, item.CustomerCode, "briefcase-business", "teal", Url.Action("Details", new { id = item.CustomerId, returnUrl })))' />
                                     </td>
 
-                                    <td>
+                                    <td class="list-secondary">
                                         @if (item.CustomerIsActive)
                                         {
                                             <span class="badge bg-success">
@@ -230,7 +107,7 @@
                                         }
                                     </td>
 
-                                    <td>
+                                    <td class="list-secondary">
                                         @if (item.IsEligibleForOrders)
                                         {
                                             <span class="badge bg-success">
@@ -252,7 +129,7 @@
                                         }
                                     </td>
 
-                                    <td>
+                                    <td class="list-secondary">
                                         @if (item.AssignmentStatus ==
                                              CustomerPortfolioAssignmentStatus.Unassigned)
                                         {
@@ -323,7 +200,7 @@
                                         }
                                     </td>
 
-                                    <td class="text-nowrap">
+                                    <td class="text-nowrap list-secondary">
                                         @(item.AssignedAtUtc.HasValue
                                             ? PortalDateTime.Format(item.AssignedAtUtc)
                                             : "—")
@@ -333,9 +210,10 @@
                                         <a asp-controller="CustomerPortfolio"
                                            asp-action="Details"
                                            asp-route-id="@item.CustomerId"
-                                           class="btn btn-sm btn-outline-primary text-nowrap"
+                                           asp-route-returnUrl="@returnUrl"
+                                           class="details"
                                            aria-label="@($"Ver ficha de {item.CustomerName}")">
-                                            Ver ficha
+                                            <partial name="_Icon" model='@("chevron-right")' />
                                         </a>
                                     </td>
                                 </tr>
@@ -345,49 +223,101 @@
                 </div>
             }
 
-            <div class="d-flex flex-wrap justify-content-between
-                align-items-center gap-3 mt-4">
-                <div class="text-muted">
-                    <div>
-                        Página @Model.PageNumber de @Model.TotalPages
-                    </div>
+        <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize, route, "Filters.PageNumber"))' />
+    </section>
+    <div class="d-flex flex-wrap justify-content-between
+        align-items-center gap-3 mb-4">
 
-                    @if (Model.Items.Count > 0)
-                    {
-                        <div class="small">
-                            Mostrando @Model.FirstItemNumber
-                            a @Model.LastItemNumber
-                            de @Model.TotalCount
-                        </div>
-                    }
+        <a asp-controller="Customers"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Volver al directorio
+        </a>
+    </div>
+
+    <div class="alert alert-info" role="status">
+        La asignación comercial y la disponibilidad para pedidos
+        se muestran por separado. Cambiar un responsable no transfiere
+        la propiedad de los pedidos existentes.
+    </div>
+
+</div>
+<section id="advanced" class="filter-panel register panel-body">
+    <h2 tabindex="-1" data-panel-heading>Filtros de cartera</h2>
+            <form asp-controller="CustomerPortfolio"
+                  asp-action="Index"
+                  method="get"
+                  class="fields">
+
+                <div class="field full">
+                    <label asp-for="Filters.Search" class="form-label">
+                        Cliente
+                    </label>
+
+                    <input asp-for="Filters.Search"
+                           maxlength="100"
+                           class="form-control"
+                           placeholder="Código ERP o nombre" />
                 </div>
 
-                <nav aria-label="Paginación de cartera comercial">
-                    <div class="d-flex gap-2">
-                        @if (Model.HasPreviousPage)
-                        {
-                            <a asp-controller="CustomerPortfolio"
-                               asp-action="Index"
-                               asp-all-route-data="previousRoute"
-                               class="btn btn-outline-primary"
-                               rel="prev">
-                                Anterior
-                            </a>
-                        }
+                <div class="field full">
+                    <label asp-for="Filters.SellerSearch" class="form-label">
+                        Responsable
+                    </label>
 
-                        @if (Model.HasNextPage)
-                        {
-                            <a asp-controller="CustomerPortfolio"
-                               asp-action="Index"
-                               asp-all-route-data="nextRoute"
-                               class="btn btn-outline-primary"
-                               rel="next">
-                                Siguiente
-                            </a>
-                        }
-                    </div>
-                </nav>
-            </div>
-        </div>
-    </div>
-</div>
+                    <input asp-for="Filters.SellerSearch"
+                           maxlength="256"
+                           class="form-control"
+                           placeholder="Parte del correo del vendedor" />
+                </div>
+
+                <div class="field full">
+                    <label asp-for="Filters.TeamSearch" class="form-label">
+                        Equipo
+                    </label>
+
+                    <input asp-for="Filters.TeamSearch"
+                           maxlength="100"
+                           class="form-control"
+                           placeholder="Código o nombre del equipo" />
+                </div>
+
+                <div class="field full">
+                    <label asp-for="Filters.CustomerIsActive"
+                           class="form-label">
+                        Estado del cliente
+                    </label>
+
+                    <select asp-for="Filters.CustomerIsActive"
+                            asp-items="customerStates"
+                            class="form-select">
+                    </select>
+                </div>
+
+                <div class="field full">
+                    <label asp-for="Filters.AssignmentStatus"
+                           class="form-label">
+                        Situación de la asignación
+                    </label>
+
+                    <select asp-for="Filters.AssignmentStatus"
+                            asp-items="assignmentStates"
+                            class="form-select">
+                    </select>
+                </div>
+
+                <div class="form-actions full">
+                    <button type="submit" class="btn btn-primary">
+                        Buscar
+                    </button>
+
+                    <a asp-controller="CustomerPortfolio"
+                       asp-action="Index"
+                       class="btn btn-outline-secondary">
+                        Limpiar
+                    </a>
+                </div>
+            </form>
+</section>
+<partial name="_Drawer" />
+@section Scripts { <script src="~/js/list-drawer.js" asp-append-version="true"></script> }

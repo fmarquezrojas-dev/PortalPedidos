@@ -1,18 +1,24 @@
 @model Portal.Web.Models.Users.EditManagedUserViewModel
 @{ ViewData["Title"] = "Administrar usuario"; }
 <div class="container py-4 form-page">
-    <div class="page-heading"><p class="section-kicker">ADMINISTRACIÓN / CUENTA</p><h1>Administrar usuario</h1><p class="text-muted text-break">@Model.Email</p></div>
+    <partial name="_Hero" model='@(("Administración / cuenta", "Administrar usuario", Model.Email, "users-round"))' />
     @if (TempData["SuccessMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
     @if (Model.RequiresReload)
     {
         <div class="alert alert-warning" role="alert"><strong>Revisa la versión actual de esta cuenta.</strong><p class="mb-2">La información cambió o requiere una revisión antes de guardar.</p><a asp-action="Edit" asp-route-id="@Model.Id" class="alert-link">Recargar cuenta</a></div>
     }
+    @if (Model.Profile is not null)
+    {
+        <partial name="_ProfessionalProfile" model="Model.Profile" />
+    }
+    @if (Model.Profile?.Termination is null)
+    {
     <form method="post" asp-action="Edit" asp-route-id="@Model.Id" asp-antiforgery="true" class="card" data-busy-form>
         <input asp-for="Id" type="hidden" /><input asp-for="ExpectedConcurrencyStamp" type="hidden" />
         <div class="card-body">
             <div asp-validation-summary="All" class="text-danger mb-4" role="alert"></div>
             <fieldset class="mb-4">
-                <legend class="order-step-heading"><span class="step-number">01</span> Roles y estado</legend>
+                <legend class="order-step-heading"><span class="step-number">01</span> Roles de acceso explícitos y estado</legend>
                 <div class="row g-2">
                     @foreach (var role in Model.AvailableRoles)
                     {
@@ -36,5 +42,6 @@
             <a asp-action="Index" class="btn btn-outline-secondary">Volver a usuarios</a>
         </div>
     </form>
+    }
 </div>
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

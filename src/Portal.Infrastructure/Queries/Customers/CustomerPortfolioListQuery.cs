@@ -204,7 +204,15 @@ public sealed class CustomerPortfolioListQuery : ICustomerPortfolioListQuery
                 break;
         }
 
-        int totalCount = await query.CountAsync(cancellationToken);
+        var counts = await query.GroupBy(_ => 1)
+            .Select(group => new
+            {
+                Total = group.Count(),
+                Active = group.Count(item => item.Customer.IsActive),
+                Unassigned = group.Count(item => !item.HasAssignment)
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        int totalCount = counts?.Total ?? 0;
 
         int totalPages = Math.Max(
             1,
@@ -327,6 +335,8 @@ public sealed class CustomerPortfolioListQuery : ICustomerPortfolioListQuery
             },
 
             TotalCount = totalCount,
+            ActiveCustomers = counts?.Active ?? 0,
+            UnassignedCustomers = counts?.Unassigned ?? 0,
             PageNumber = currentPage,
             PageSize = PageSize,
             Items = items

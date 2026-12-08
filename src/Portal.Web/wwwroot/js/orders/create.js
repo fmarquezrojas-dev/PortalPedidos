@@ -83,12 +83,20 @@
         let pending;
         let generation = 0;
         let offset = 0;
+        let failedPage;
         const more = document.createElement("button");
         more.type = "button";
         more.className = "btn btn-link btn-sm";
         more.textContent = "Ver más coincidencias";
         more.hidden = true;
-        status.after(more);
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn btn-outline-primary btn-sm search-retry";
+        retry.textContent = "Reintentar";
+        retry.hidden = true;
+        if (select.id) retry.setAttribute("aria-controls", select.id);
+        if (status.id) retry.setAttribute("aria-describedby", status.id);
+        status.after(retry, more);
 
         function keepSelection() {
             for (const option of [...select.options]) {
@@ -96,13 +104,17 @@
             }
         }
 
-        async function loadPage(term, version) {
-            more.disabled = true;
+        async function loadPage(request) {
+            const { term, version, start } = request;
+            if (pending || version !== generation || !input.isConnected) return;
             pending = new AbortController();
+            status.textContent = "Buscando…";
+            more.setAttribute("aria-disabled", "true");
+            retry.setAttribute("aria-disabled", "true");
             try {
                 const target = new URL(url, document.baseURI);
                 target.searchParams.set("term", term);
-                if (offset) target.searchParams.set("offset", offset);
+                if (start) target.searchParams.set("offset", start);
                 const response = await fetch(target, {
                     signal: pending.signal,
                     headers: { Accept: "application/json" }
@@ -117,33 +129,52 @@
                     if (item.unitPrice != null) option.dataset.price = item.unitPrice.toFixed(4);
                     select.add(option);
                 }
-                offset += page.items.length;
+                offset = start + page.items.length;
+                failedPage = null;
+                if (document.activeElement === retry || (!page.hasMore && document.activeElement === more)) {
+                    select.focus();
+                }
+                retry.hidden = true;
                 more.hidden = !page.hasMore;
                 status.textContent = page.hasMore ? "Hay más coincidencias."
                     : offset ? offset + " coincidencias." : "Sin coincidencias.";
             } catch (error) {
-                if (version === generation && error.name !== "AbortError")
-                    status.textContent = "No se pudo buscar. Vuelve a intentarlo.";
+                if (version !== generation || !input.isConnected || error.name === "AbortError") return;
+                failedPage = request;
+                status.textContent = "No se pudo buscar. Vuelve a intentarlo.";
+                retry.hidden = false;
+                if (document.activeElement === more) retry.focus();
+                more.hidden = true;
             } finally {
-                if (version === generation) more.disabled = false;
+                if (version === generation) {
+                    pending = null;
+                    more.removeAttribute("aria-disabled");
+                    retry.removeAttribute("aria-disabled");
+                }
             }
         }
 
-        more.addEventListener("click", () => loadPage(input.value.trim(), generation));
+        more.addEventListener("click", () => loadPage({ term: input.value.trim(), version: generation, start: offset }));
+        retry.addEventListener("click", () => {
+            if (failedPage) loadPage(failedPage);
+        });
         input.addEventListener("input", () => {
             clearTimeout(timer);
             pending?.abort();
+            pending = null;
+            failedPage = null;
             const version = ++generation;
             const term = input.value.trim();
             offset = 0;
             more.hidden = true;
+            retry.hidden = true;
             keepSelection();
             if (!term) {
                 status.textContent = "Escribe un código o nombre.";
                 return;
             }
             status.textContent = "Buscando…";
-            timer = setTimeout(() => loadPage(term, version), 250);
+            timer = setTimeout(() => loadPage({ term, version, start: 0 }), 250);
         });
 
         input.addEventListener("keydown", event => {
@@ -212,6 +243,9 @@
             const status = row.querySelector(".search-status");
             status.id = `product-status-${index}`;
             search.setAttribute("aria-describedby", status.id);
+            const retry = row.querySelector(".search-retry");
+            retry.setAttribute("aria-controls", productSelect.id);
+            retry.setAttribute("aria-describedby", status.id);
             const review = row.querySelector(".product-review");
             if (review) review.hidden = review.dataset.productId !== productSelect.value;
 

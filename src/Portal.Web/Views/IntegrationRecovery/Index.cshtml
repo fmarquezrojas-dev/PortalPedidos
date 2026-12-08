@@ -8,10 +8,9 @@
 }
 
 <div class="container py-4">
-    <p class="section-kicker">REVISIÓN OPERATIVA</p>
-            <h1 class="h3 mb-3">
-        Recuperar integración del pedido #@preview.PublicNumber
-    </h1>
+    <partial name="_Hero" model='@(("Revisión operativa", $"Recuperar integración del pedido #{preview.PublicNumber}", "", "refresh-cw"))' />
+
+
 
     <div asp-validation-summary="All"
          class="text-danger mb-3"

@@ -73,7 +73,7 @@ public sealed class UsersController : Controller
         {
             var user = await _service.GetAsync(id, cancellationToken);
             if (user is null) return NotFound();
-            return View(new EditManagedUserViewModel { Id = user.Id, Email = user.Email, IsActive = user.IsActive,
+            return View(new EditManagedUserViewModel { Id = user.Id, Email = user.Email, IsActive = user.IsActive, Profile = user,
                 ExpectedConcurrencyStamp = user.ConcurrencyStamp, Roles = user.Roles.ToList(),
                 AvailableRoles = await _service.GetAssignableRolesAsync(cancellationToken) });
         }
@@ -105,11 +105,49 @@ public sealed class UsersController : Controller
             var current = await _service.GetAsync(id, cancellationToken);
             if (current is null) return NotFound();
             model.Email = current.Email;
+            model.Profile = current;
             model.AvailableRoles = await _service.GetAssignableRolesAsync(cancellationToken);
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
         return View(model);
     }
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AppPolicies.ManageUsers)]
+    public Task<IActionResult> Position(string id, string expectedStamp, int selection, CancellationToken cancellationToken)
+        => SaveProfileChange(id, expectedStamp, () => _service.SetPositionAsync(id, expectedStamp, selection, cancellationToken),
+            "Cargo asignado.");
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AppPolicies.ManageUsers)]
+    public Task<IActionResult> EndPosition(string id, string expectedStamp, Guid assignmentId, string reason, CancellationToken cancellationToken)
+        => SaveProfileChange(id, expectedStamp, () => _service.EndPositionAsync(id, expectedStamp, assignmentId, reason, cancellationToken),
+            "Asignación finalizada.");
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AppPolicies.ManageUsers)]
+    public Task<IActionResult> TerminateEmployment(string id, string expectedStamp, string reason, CancellationToken cancellationToken)
+        => SaveProfileChange(id, expectedStamp, () => _service.TerminateEmploymentAsync(id, expectedStamp, reason, cancellationToken),
+            "Cese registrado.");
+
+    private async Task<IActionResult> SaveProfileChange(string id, string expectedStamp, Func<Task<bool>> save, string success)
+    {
+        if (!ModelState.IsValid || string.IsNullOrWhiteSpace(id) || id.Length > 450 ||
+            string.IsNullOrWhiteSpace(expectedStamp))
+            return BadRequest("Revisa los datos de la operación y la versión de la ficha.");
+        try
+        {
+            if (!await save()) return NotFound();
+            TempData["SuccessMessage"] = success;
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (UserAdministrationException ex)
+        {
+            return ex.IsConflict ? Conflict(ex.Message) : BadRequest(ex.Message);
+        }
+        catch (DbUpdateConcurrencyException) { return Conflict("La cuenta cambió. Recarga la ficha antes de guardar."); }
+        catch (DbUpdateException ex) { StorageFailure(ex); }
+        catch (SqlException ex) { StorageFailure(ex); }
+        return StatusCode(503, "No se pudo guardar la operación. Recarga la ficha para comprobar su estado.");
+    }
+
     private void AddFailure(UserAdministrationException ex)
     { Response.StatusCode = ex.IsConflict ? 409 : 400; ModelState.AddModelError("", ex.Message); }
     private void StorageFailure(Exception ex, bool conflict = false)

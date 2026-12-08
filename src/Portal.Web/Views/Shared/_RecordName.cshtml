@@ -1,0 +1,10 @@
+@model (string Title, string? Secondary, string Icon, string Tone, string? Url)
+<div class="cell-main">
+    <span class="cell-icon @Model.Tone"><partial name="_Icon" model="Model.Icon" /></span>
+    <div><strong>@if (Model.Url is null) { @Model.Title }
+        else if (Model.Url.StartsWith('#'))
+        { <a class="record-link" href="@Model.Url" data-local-detail aria-haspopup="dialog">@Model.Title</a> }
+        else { <a class="record-link" href="@Model.Url">@Model.Title</a> }</strong>
+        @if (!string.IsNullOrWhiteSpace(Model.Secondary)) { <small class="secondary-line">@Model.Secondary</small> }
+    </div>
+</div>

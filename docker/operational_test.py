@@ -86,6 +86,20 @@ def exercise_inbox(demo, operator):
     before = demo.sql(effects)
     with chromium(demo) as browser:
         page = login(browser, demo, "operador", errors)
+        # Estos pedidos siguen en cola mientras los workers están detenidos.
+        page.goto("/Orders?status=Queued")
+        orders = page.locator(".record-link")
+        expect(orders).to_have_count(20)
+        first_orders = orders.all_text_contents()
+        page.get_by_role("link", name="Página siguiente").click()
+        expect(page).to_have_url(re.compile(r"[?&]pageNumber=2(?:&|$)", re.I))
+        expect(page.locator(".tabs [aria-current=page]")).to_have_text("Pendiente de integración")
+        expect(orders).to_have_count(8)
+        next_orders = orders.all_text_contents()
+        assert next_orders and set(first_orders).isdisjoint(next_orders)
+        page.get_by_role("link", name="Página anterior").click()
+        expect(page).to_have_url(re.compile(r"[?&]pageNumber=1(?:&|$)", re.I))
+        expect(orders).to_have_text(first_orders)
         page.get_by_role("link", name="Integraciones", exact=True).click()
         def visit(n):
             page.goto(INBOX + "?orderNumber=" + str(cases[n]["PublicNumber"]))
@@ -121,13 +135,34 @@ def exercise_inbox(demo, operator):
         expect(page.locator("tbody tr")).to_contain_text("Rechazado por el ERP")
         assert demo.sql(effects) == before
 
+        # La clasificación se calcula al servir cada GET. Usar la hora de esa
+        # respuesta evita asumir que los relojes de SQL, Python y el portal coinciden.
+        def consultation_time():
+            stamp = page.get_by_text(re.compile(r"^Consultado el ")).inner_text()
+            return datetime.strptime(stamp, "Consultado el %d/%m/%Y %H:%M:%S · Hora de Perú")
+
+        row = visit(28)
+        created_peru = consultation_time() - timedelta(seconds=290)
+        created_utc = (created_peru + timedelta(hours=5)).isoformat()
         message = cases[28]["Id"]
-        demo.execute_sql(f"UPDATE OutboxMessages SET CreatedAtUtc=DATEADD(second,-295,SYSUTCDATETIME()) WHERE Id='{message}'")
-        expect(visit(28)).to_contain_text("Seguimiento normal")
+        demo.execute_sql(f"UPDATE OutboxMessages SET CreatedAtUtc='{created_utc}' WHERE Id='{message}'")
         version = demo.sql(f"SELECT RowVersion FROM OutboxMessages WHERE Id='{message}'")
-        time.sleep(5.1)
         page.reload()
-        expect(page.locator("tbody tr")).to_contain_text("Pendiente con demora")
+        initial_age = (consultation_time() - created_peru).total_seconds()
+        assert initial_age < 300, f"La primera lectura llegó tarde ({initial_age} s)"
+        expect(row).to_contain_text("Seguimiento normal")
+        deadline = time.monotonic() + 30
+        while True:
+            time.sleep(0.5)
+            page.reload()
+            age = (consultation_time() - created_peru).total_seconds()
+            if age > 300:
+                expect(row).to_contain_text("Pendiente con demora")
+                break
+            # La pantalla trunca la fracción de segundo. Un 300 visible es ambiguo.
+            if age < 300:
+                expect(row).to_contain_text("Seguimiento normal")
+            assert time.monotonic() < deadline, f"El reloj de la bandeja no cruzó el umbral ({age} s)"
         assert demo.sql(f"SELECT RowVersion FROM OutboxMessages WHERE Id='{message}'") == version
 
         for sql, label in [
@@ -151,7 +186,9 @@ def exercise_inbox(demo, operator):
     finally:
         demo.execute_sql("EXEC sp_rename 'OperationalTestAttempts','IntegrationAttempts'")
     return dict(review=len(first + second), pages=[len(first), len(second)], returnedToPage=2,
+                queuedOrderPages=[len(first_orders), len(next_orders)],
                 thresholdSeconds=300, thresholdOrder=cases[28]["PublicNumber"],
+                normalAtSeconds=initial_age, delayedAtSeconds=age,
                 scheduledPeru=scheduled.isoformat(), expiredLeaseOrder=cases[24]["PublicNumber"],
                 activeLeaseOrder=cases[25]["PublicNumber"], readOnlyEffects=before[0],
                 catalogStates=["firstSyncPending", "fresh", "stale", "futureDate"], failedReadStatus=status)

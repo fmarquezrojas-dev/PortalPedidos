@@ -18,99 +18,90 @@
     bool canViewUsers = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.ViewUsers)).Succeeded;
     bool canViewRoles = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.ViewRoles)).Succeeded;
     bool isAdministrator = User.IsInRole(AppRoles.Admin);
-    bool canOperate = isAdministrator || User.IsInRole(AppRoles.Operator);
+    bool canOperate = PortalAuthorization.HasPermission(User, AppPolicies.ViewIntegrations);
+    bool canViewDirectory = PortalAuthorization.HasPermission(User, AppPolicies.ViewDirectory);
     var navigation = new[]
     {
-        (Group: "ESPACIO DE TRABAJO", Controller: "Dashboard", Label: "Resumen", Icon: "grid", Visible: canViewOrders),
-        (Group: "ESPACIO DE TRABAJO", Controller: "SearchAssistant", Label: "Asistente de búsqueda", Icon: "search", Visible: canViewOrders),
-        (Group: "ESPACIO DE TRABAJO", Controller: "Orders", Label: "Pedidos", Icon: "orders", Visible: canViewOrders),
-        (Group: "ESPACIO DE TRABAJO", Controller: "Customers", Label: "Clientes", Icon: "users", Visible: canViewOrders),
-        (Group: "ESPACIO DE TRABAJO", Controller: "Catalog", Label: "Catálogo", Icon: "box", Visible: authenticated),
-        (Group: "GESTIÓN COMERCIAL", Controller: "CustomerPortfolio", Label: "Cartera comercial", Icon: "briefcase", Visible: isAdministrator),
-        (Group: "GESTIÓN COMERCIAL", Controller: "MyPortfolio", Label: "Mi cartera", Icon: "briefcase", Visible: User.IsInRole(AppRoles.Seller)),
-        (Group: "GESTIÓN COMERCIAL", Controller: "TeamPortfolio", Label: "Cartera del equipo", Icon: "briefcase", Visible: User.IsInRole(AppRoles.SalesSupervisor)),
-        (Group: "GESTIÓN COMERCIAL", Controller: "Teams", Label: "Equipos", Icon: "users", Visible: canViewTeams),
-        (Group: "CONTROL Y ACCESOS", Controller: "Integration", Label: "Integraciones", Icon: "link", Visible: canOperate),
-        (Group: "CONTROL Y ACCESOS", Controller: "Audit", Label: "Auditoría", Icon: "activity", Visible: canOperate),
-        (Group: "CONTROL Y ACCESOS", Controller: "Users", Label: "Usuarios", Icon: "shield", Visible: canViewUsers),
-        (Group: "CONTROL Y ACCESOS", Controller: "Roles", Label: "Roles y permisos", Icon: "key", Visible: canViewRoles)
+        (Group: "Espacio de trabajo", Controller: "Dashboard", Label: "Resumen", Icon: "layout-dashboard", Visible: canViewOrders),
+        (Group: "Espacio de trabajo", Controller: "CompanyResults", Label: "Resultados comerciales", Icon: "layout-dashboard", Visible: PortalAuthorization.HasPermission(User, AppPolicies.CompanyResults)),
+        (Group: "Espacio de trabajo", Controller: "SearchAssistant", Label: "Asistente de búsqueda", Icon: "search", Visible: canViewDirectory),
+        (Group: "Espacio de trabajo", Controller: "Orders", Label: "Pedidos", Icon: "shopping-bag", Visible: canViewOrders),
+        (Group: "Espacio de trabajo", Controller: "Customers", Label: "Clientes", Icon: "users-round", Visible: canViewDirectory),
+        (Group: "Espacio de trabajo", Controller: "Catalog", Label: "Catálogo", Icon: "package", Visible: authenticated),
+        (Group: "Gestión comercial", Controller: "CustomerPortfolio", Label: "Cartera comercial", Icon: "briefcase-business", Visible: isAdministrator),
+        (Group: "Gestión comercial", Controller: "MyPortfolio", Label: "Mi cartera", Icon: "briefcase-business", Visible: User.IsInRole(AppRoles.Seller)),
+        (Group: "Gestión comercial", Controller: "TeamPortfolio", Label: "Cartera del equipo", Icon: "briefcase-business", Visible: User.IsInRole(AppRoles.SalesSupervisor)),
+        (Group: "Gestión comercial", Controller: "Teams", Label: "Equipos", Icon: "network", Visible: canViewTeams),
+        (Group: "Control y accesos", Controller: "Integration", Label: "Integraciones", Icon: "cable", Visible: canOperate),
+        (Group: "Control y accesos", Controller: "Audit", Label: "Auditoría", Icon: "activity", Visible: AppRoles.AuditRoles.Split(',').Any(User.IsInRole)),
+        (Group: "Control y accesos", Controller: "Users", Label: "Usuarios", Icon: "shield-check", Visible: canViewUsers),
+        (Group: "Control y accesos", Controller: "Roles", Label: "Roles y permisos", Icon: "key-round", Visible: canViewRoles)
     };
-    string moduleLabel = navigation.FirstOrDefault(item => item.Controller == activeController).Label ?? "Inicio";
+    var current = navigation.FirstOrDefault(item => item.Controller == activeController);
+    string moduleLabel = current.Label ?? "Inicio";
 }
 <!DOCTYPE html>
 <html lang="es" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#142b2a" />
+    <meta name="theme-color" content="#11223a" />
     <title>@ViewData["Title"] · PortalPedidos</title>
     <link rel="icon" href="~/img/brand.svg" type="image/svg+xml" />
     <script src="~/js/theme.js" asp-append-version="true"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <noscript><link rel="stylesheet" href="~/css/no-script.css" asp-append-version="true" /></noscript>
 </head>
-<body class="portal-body @(authenticated ? "" : "portal-guest")" data-module="@activeController">
-    <a href="#main-content" class="skip-link">Saltar al contenido</a>
+<body class="@(authenticated ? "" : "guest")" data-module="@activeController">
+    <a href="#main-content" class="skip">Saltar al contenido</a>
     @if (authenticated)
     {
-        <aside class="portal-sidebar" id="portal-sidebar" aria-label="Navegación del portal">
-            <div class="sidebar-brand-row">
-                <a class="portal-brand" asp-controller="Home" asp-action="Index" aria-label="PortalPedidos, inicio">
-                    <img src="~/img/brand.svg" width="38" height="38" alt="" />
-                    <span>Portal<span class="brand-light">Pedidos</span><small>GESTIÓN COMERCIAL</small></span>
-                </a>
-                <button class="icon-button sidebar-close" type="button" data-sidebar-close aria-label="Cerrar menú"><partial name="_Icon" model='@("close")' /></button>
+        <aside class="rail" id="portal-sidebar" aria-label="Navegación del portal">
+            <div class="brand">
+                <a asp-controller="Home" asp-action="Index" aria-label="PortalPedidos, inicio"><span class="brand-sign" aria-hidden="true"><i></i><b></b></span><span>Portal<strong>Pedidos</strong></span></a>
+                <button type="button" class="rail-close" data-sidebar-close aria-label="Cerrar menú"><partial name="_Icon" model='@("x")' /></button>
             </div>
-            <nav class="sidebar-navigation" aria-label="Menú principal">
+            <div class="workspace"><span class="workspace-icon" data-icon><partial name="_Icon" model='@("building-2")' /></span><div><strong>Portal comercial</strong><small>Espacio de trabajo</small></div></div>
+            <nav aria-label="Menú principal">
                 @foreach (var group in navigation.Where(item => item.Visible).GroupBy(item => item.Group))
                 {
-                    <div class="nav-group">
-                        <p class="nav-group-label">@group.Key</p>
+                    <section class="nav-group"><h2>@group.Key</h2>
                         @foreach (var item in group)
                         {
-                            bool active = item.Controller == activeController;
-                            <a asp-controller="@item.Controller" asp-action="@(item.Controller == "Integration" ? "Attention" : "Index")" class="sidebar-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)">
+                            <a asp-controller="@item.Controller" asp-action="@(item.Controller == "Integration" ? "Attention" : "Index")" aria-current="@(item.Controller == activeController ? "page" : null)">
                                 <partial name="_Icon" model="item.Icon" /><span>@item.Label</span>
                             </a>
                         }
-                    </div>
+                    </section>
                 }
             </nav>
-            <div class="sidebar-bottom"><partial name="_LoginPartial" /></div>
+            <footer class="rail-footer"><partial name="_LoginPartial" /></footer>
         </aside>
-        <button class="sidebar-backdrop" type="button" data-sidebar-close aria-label="Cerrar menú" tabindex="-1" hidden></button>
+        <button type="button" class="scrim" data-sidebar-close aria-label="Cerrar menú" tabindex="-1" hidden></button>
     }
-    <div class="portal-workspace">
-        <header class="portal-topbar">
-            <div class="topbar-context">
+    <div class="shell">
+        <header class="topbar">
+            <nav class="crumb" aria-label="Ruta de navegación">
                 @if (authenticated)
                 {
-                    <button id="sidebar-toggle" type="button" class="icon-button mobile-menu" aria-controls="portal-sidebar" aria-expanded="false" aria-label="Abrir menú"><partial name="_Icon" model='@("menu")' /></button>
-                    <nav aria-label="Ruta de navegación" class="portal-breadcrumb"><a asp-controller="Home" asp-action="Index">Mi espacio</a><span aria-hidden="true">/</span><span>@moduleLabel</span></nav>
+                    <button type="button" id="sidebar-toggle" class="iconbtn mobile-menu" aria-controls="portal-sidebar" aria-expanded="false" aria-label="Abrir menú"><partial name="_Icon" model='@("menu")' /></button>
+                    <span class="crumb-icon"><partial name="_Icon" model='@("panels-top-left")' /></span><span>@(current.Group ?? "Espacio de trabajo")</span><span class="small-chevron"><partial name="_Icon" model='@("chevron-right")' /></span>
                 }
-                else
-                {
-                    <a class="portal-brand text-dark" asp-controller="Account" asp-action="Login"><img src="~/img/brand.svg" width="34" height="34" alt="" /><span>PortalPedidos</span></a>
-                }
-            </div>
-            <div class="topbar-actions">
-                <partial name="_ThemeToggle" />
-                <span class="workspace-label">Portal comercial <span aria-hidden="true">·</span> Perú</span>
+                @if (authenticated) { <strong>@moduleLabel</strong> }
+                else { <a asp-controller="Account" asp-action="Login" class="guest-brand" aria-label="PortalPedidos, iniciar sesión"><span class="brand-sign" aria-hidden="true"><i></i><b></b></span>PortalPedidos</a> }
+            </nav>
+            <div class="head-actions"><span class="locale"><i aria-hidden="true"></i> Perú</span><partial name="_ThemeToggle" />
                 @if (canCreateOrders && !(currentController == "Orders" && ViewContext.RouteData.Values["action"]?.ToString() == "Create"))
                 {
-                    <a asp-controller="Orders" asp-action="Create" class="btn btn-primary btn-sm"><partial name="_Icon" model='@("plus")' /><span>Nuevo pedido</span></a>
+                    <a asp-controller="Orders" asp-action="Create" class="button primary"><partial name="_Icon" model='@("plus")' />Nuevo pedido</a>
                 }
             </div>
         </header>
-        <main id="main-content" class="portal-content" tabindex="-1">
-            @RenderBody()
-        </main>
-        <footer class="portal-footer"><span>PortalPedidos <span aria-hidden="true">/</span> Gestión comercial</span><a asp-controller="Home" asp-action="Privacy">Información y privacidad</a></footer>
+        <main id="main-content" tabindex="-1">@RenderBody()</main>
+        <footer class="portal-footer"><span>PortalPedidos · Gestión comercial</span><a asp-controller="Home" asp-action="Privacy">Información y privacidad</a></footer>
     </div>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

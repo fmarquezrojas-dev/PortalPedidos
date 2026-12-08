@@ -9,7 +9,9 @@ public interface ISalesTeamService
 {
     Task<SalesTeamPageDto> GetPageAsync(
         int pageNumber,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? search = null,
+        bool? isActive = null);
 
     Task<SalesTeamDetailDto?> GetDetailsAsync(
         Guid teamId,

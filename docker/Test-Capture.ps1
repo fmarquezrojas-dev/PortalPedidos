@@ -23,6 +23,16 @@ function Run {
 }
 
 function Copy-Worktree {
+    if ($MeasureBaseline) {
+        # Quitar archivos exclusivos de la referencia antes de construir el candidato.
+        $baselineFiles = Run git -c "safe.directory=$source" -C $source ls-tree -r --name-only c53707c -- src docker
+        foreach ($file in $baselineFiles) {
+            if (!(Test-Path -LiteralPath (Join-Path $source $file))) {
+                $oldFile = Join-Path $run $file
+                if (Test-Path -LiteralPath $oldFile -PathType Leaf) { Remove-Item -LiteralPath $oldFile }
+            }
+        }
+    }
     $files = Run git -c "safe.directory=$source" -C $source ls-files --cached --others --exclude-standard -- src docker compose.yaml .dockerignore
     foreach ($file in $files) {
         $from = Join-Path $source $file

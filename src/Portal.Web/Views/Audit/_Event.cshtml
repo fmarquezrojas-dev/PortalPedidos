@@ -1,0 +1,97 @@
+@model Portal.Application.DTOs.Audit.AuditDetailDto
+
+@using System
+@using System.Text.Json
+@using Portal.Web.Formatting
+
+@{
+    var appearance = AuditDisplay.Appearance(Model.Action);
+
+    string actorLabel = Model.ActorType == "System"
+        ? "Proceso automático"
+        : Model.ActorEmail
+            ?? Model.ActorUserId
+            ?? "Sin usuario asociado";
+
+    string formattedJson = Model.SummaryJson;
+    string? reason = null;
+
+    try
+    {
+        using var document = JsonDocument.Parse(Model.SummaryJson);
+
+        formattedJson = JsonSerializer.Serialize(
+            document.RootElement,
+            new JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
+
+        if (document.RootElement.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (string.Equals(
+                        property.Name,
+                        "reason",
+                        StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.String)
+                {
+                    reason = property.Value.GetString();
+                    break;
+                }
+            }
+        }
+    }
+    catch (JsonException)
+    {
+        // Si un evento antiguo tiene JSON inválido,
+        // se muestra el texto registrado.
+    }
+
+    Guid relatedId = Guid.Empty;
+
+    bool hasRelatedGuid = Guid.TryParse(
+        Model.EntityId,
+        out relatedId);
+}
+
+<div class="detail-icon @appearance.Tone"><partial name="_Icon" model="appearance.Icon" /></div>
+<h2 tabindex="-1" data-panel-heading>@AuditDisplay.Action(Model.Action)</h2>
+<span class="chip @appearance.Tone">@appearance.Label</span>
+@foreach (var field in new[] {
+    ("Código de evento", $"#{Model.Id}"), ("Fecha y hora · Perú", PortalDateTime.Format(Model.OccurredAtUtc)),
+    ("Responsable", actorLabel), ("Módulo", AuditDisplay.Module(Model.Action)),
+    ("Registro afectado", $"{AuditDisplay.Entity(Model.EntityType)} · {Model.EntityId}"),
+    ("Referencia de seguimiento", Model.CorrelationId.ToString()) })
+{
+    <dl class="info"><dt>@field.Item1</dt><dd>@field.Item2</dd></dl>
+}
+@if (!string.IsNullOrWhiteSpace(reason))
+{
+    <h3>Motivo registrado</h3><p class="recorded-text">@reason</p>
+}
+@if (Model.Related.Count > 0)
+{
+    <h3>Actividad vinculada</h3>
+    <ul class="timeline">
+        @foreach (var item in Model.Related.OrderBy(item => item.OccurredAtUtc).ThenBy(item => item.Id))
+        {
+            <li><strong>@AuditDisplay.Action(item.Action)</strong><span>@PortalDateTime.Format(item.OccurredAtUtc) · #@item.Id</span></li>
+        }
+    </ul>
+    <a asp-action="Index" asp-route-correlationId="@Model.CorrelationId">Ver todos los eventos del seguimiento</a>
+}
+@if (hasRelatedGuid && Model.EntityType is "OutboxMessage" or "SalesOrder")
+{
+    <div class="module-actions"><a class="button secondary" asp-controller="@(Model.EntityType == "SalesOrder" ? "Orders" : "Integration")" asp-action="Details" asp-route-id="@relatedId">@(Model.EntityType == "SalesOrder" ? "Ver pedido relacionado" : "Ver integración relacionada")</a></div>
+}
+<h3>Información técnica del evento</h3>
+<details>
+    <summary>Ver datos originales registrados</summary>
+    <dl class="info"><dt>Tipo de responsable</dt><dd>@AuditDisplay.Actor(Model.ActorType)</dd></dl>
+    <dl class="info"><dt>Identificador del usuario</dt><dd>@(Model.ActorUserId ?? "No corresponde")</dd></dl>
+    <dl class="info"><dt>Código de acción</dt><dd>@Model.Action</dd></dl>
+    <dl class="info"><dt>Entidad</dt><dd>@Model.EntityType</dd></dl>
+    <pre><code>@formattedJson</code></pre>
+</details>

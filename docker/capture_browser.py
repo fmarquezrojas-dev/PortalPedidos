@@ -3,6 +3,7 @@ import json
 import re
 import time
 import uuid
+from urllib.parse import urlsplit
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -11,13 +12,14 @@ from playwright.sync_api import expect, sync_playwright
 
 
 @contextmanager
-def chromium(demo):
+def chromium(demo, *, channel=None):
     certificate = (demo.PRIVATE / "portal.crt").read_text()
     fingerprint = demo.process(demo.COMPOSE + ["exec", "-T", "portal", "bash", "-o", "pipefail", "-c",
         "openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | "
         "openssl dgst -sha256 -binary | openssl base64 -A"], certificate).strip()
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(args=["--ignore-certificate-errors-spki-list=" + fingerprint])
+        browser = playwright.chromium.launch(channel=channel,
+            args=["--ignore-certificate-errors-spki-list=" + fingerprint])
         try:
             yield browser
         finally:
@@ -28,7 +30,9 @@ def login(browser, demo, role, errors):
     context = browser.new_context(base_url=demo.BASE, locale="es-PE")
     page = context.new_page()
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("/Account/Login")
+    response = page.goto("/Account/Login")
+    if response is not None and not response.ok:
+        raise RuntimeError(f"GET /Account/Login devolvió HTTP {response.status} ({page.title()})")
     page.locator("#Email").fill(role + "@portal.test")
     page.locator("#Password").fill((demo.PRIVATE / "seed-password").read_text().strip())
     page.locator("form button[type=submit]").click()
@@ -67,11 +71,14 @@ def check_search_states(page):
     status = page.locator("#customer-search-status")
     terms = []
     pattern = "**/SearchCustomers?*"
+    retry = search.locator("..").get_by_role("button", name="Reintentar")
+    more = search.locator("..").get_by_role("button", name="Ver más coincidencias")
+    select = page.locator("#CustomerId")
 
     def record(route):
-        term = route.request.url.split("term=")[-1]
-        terms.append(term)
-        if term == "fallo":
+        query = urlsplit(route.request.url).query
+        terms.append(query)
+        if query in ("term=TC0004", "term=TC&offset=20") and terms.count(query) == 1:
             route.fulfill(status=503, body="")
         else:
             route.continue_()
@@ -80,15 +87,36 @@ def check_search_states(page):
     try:
         search.press_sequentially("inexistente", delay=5)
         expect(status).to_have_text("Sin coincidencias.")
-        assert terms == ["inexistente"]
-        search.fill("fallo")
+        assert terms == ["term=inexistente"]
+        expect(retry).to_be_hidden()
+        search.fill("TC0004")
         expect(status).to_contain_text("No se pudo buscar")
+        search.press("Enter")
+        expect(select).to_be_focused()
+        select.press("Tab")
+        expect(retry).to_be_focused()
+        retry.press("Enter")
+        expect(status).to_contain_text("coincidencias")
+        expect(select).to_be_focused()
+        expect(retry).to_be_hidden()
+        select.select_option(label="TC0004 - Cliente captura 0004")
+        expect(select.locator("option:checked")).to_contain_text("TC0004")
+        select.select_option("")
         search.fill("TC")
         expect(status).to_contain_text("Hay más coincidencias")
         expect(page.locator("#CustomerId option")).to_have_count(21)
-        page.get_by_role("button", name="Ver más coincidencias").click()
+        more.click()
+        expect(status).to_contain_text("No se pudo buscar")
+        expect(select.locator("option")).to_have_count(21)
+        expect(more).to_be_hidden()
+        retry.evaluate("button => { button.click(); button.click(); }")
         expect(page.locator("#CustomerId option")).to_have_count(41)
         expect(page.locator("#CustomerId option").last).to_contain_text("TC0040")
+        select.select_option(label="TC0040 - Cliente captura 0040")
+        expect(select.locator("option:checked")).to_contain_text("TC0040")
+        select.select_option("")
+        assert terms == ["term=inexistente", "term=TC0004", "term=TC0004", "term=TC",
+                         "term=TC&offset=20", "term=TC&offset=20"], terms
         # Retener una respuesta ya recibida y entregarla después de otra búsqueda.
         page.evaluate("""() => {
             const original = window.fetch;
@@ -110,6 +138,67 @@ def check_search_states(page):
         expect(page.locator("#CustomerId option").last).to_contain_text("TC0003")
     finally:
         page.unroute(pattern, record)
+
+
+def check_product_retries(page):
+    rows = page.locator(".order-line")
+    first, second = rows.nth(0), rows.nth(1)
+    calls = []
+    posts = []
+    def observe(request):
+        if request.method == "POST":
+            posts.append(request.url)
+
+    def fail_once(route):
+        query = urlsplit(route.request.url).query
+        calls.append(query)
+        if calls.count(query) == 1:
+            route.fulfill(status=503)
+        else:
+            route.continue_()
+
+    pattern = "**/SearchProducts?*"
+    page.route(pattern, fail_once)
+    page.on("request", observe)
+    try:
+        for row, code in [(first, "TP0002"), (second, "TP0003")]:
+            row.locator(".capture-search").fill(code)
+            expect(row.get_by_role("status")).to_contain_text("No se pudo buscar")
+        # Retener un reintento real hasta después de eliminar su propia fila.
+        page.evaluate("""() => {
+            const fetchPage = window.fetch;
+            window.fetch = async (...args) => {
+                const response = await fetchPage(...args);
+                if (new URL(args[0]).searchParams.get('term') === 'TP0002') {
+                    await new Promise(resolve => { window.releaseProduct = resolve; });
+                }
+                return response;
+            };
+        }""")
+        first.get_by_role("button", name="Reintentar").click()
+        page.wait_for_function("() => typeof window.releaseProduct === 'function'")
+        expect(first.get_by_role("status")).to_have_text("Buscando…")
+        second.get_by_role("button", name="Reintentar").click()
+        expect(second.get_by_role("status")).to_contain_text("coincidencias")
+        expect(second.locator(".line-product")).to_be_focused()
+        assert page.locator(".line-product option:checked").all_text_contents() == [
+            "TP0500 - Producto captura 0500", "TP0499 - Producto captura 0499"]
+        assert page.locator(".line-quantity").evaluate_all("xs=>xs.map(x=>x.value)") == ["2", "3"]
+        expect(page.locator("#CustomerId option:checked")).to_contain_text("TC0500")
+        second.locator("select").select_option(label="TP0003 - Producto captura 0003")
+        detached = first.element_handle()
+        first.locator(".remove-line").click()
+        page.evaluate("async () => { window.releaseProduct(); await new Promise(requestAnimationFrame); }")
+        assert detached.eval_on_selector(".search-status", "s => s.textContent") == "Buscando…"
+        expect(rows).to_have_count(1)
+        expect(first.locator("option:checked")).to_contain_text("TP0003")
+        expect(first.locator(".line-quantity")).to_have_value("3")
+        assert calls == ["term=TP0002", "term=TP0003", "term=TP0002", "term=TP0003"], calls
+        assert not posts, posts
+    finally:
+        page.unroute(pattern, fail_once)
+        page.remove_listener("request", observe)
+        page.reload()
 
 
 def draft(page, customer, lines, check_validation=False):
@@ -161,6 +250,7 @@ def browser_case(demo, sync):
             "TP0500 - Producto captura 0500", "TP0499 - Producto captura 0499"]
         assert page.locator(".line-quantity").evaluate_all("xs=>xs.map(x=>x.value)") == ["2", "3"]
         assert page.locator("select option[value]:not([value=''])").count() == 3
+        check_product_retries(page)
 
         operator = login(browser, demo, "operador", errors)
         operator.goto("/Orders")
@@ -245,11 +335,18 @@ def lost_response(demo):
             config_path.write_text(json.dumps(config), encoding="utf-8")
             restart_erp(demo)
             page.goto("/Orders/Submit/" + oid)
+            expect(page.locator(".alert-warning")).to_contain_text("El pedido quedará pendiente de integración")
             page.locator("#ConfirmSubmission").check()
             payload = page.locator("#ConfirmSubmission").evaluate(
                 "el => new URLSearchParams(new FormData(el.form)).toString()")
             page.get_by_role("button", name="Confirmar envío").click()
             expect(page).to_have_url(re.compile("/Orders/Details/" + oid))
+            badge = page.get_by_label("Estado del pedido", exact=True).locator(".badge")
+            expect(badge).to_have_text("Pendiente de integración")
+            expect(page.get_by_role("status").filter(has_text="Todavía no tiene una confirmación definitiva del ERP")).to_be_visible()
+            reference = page.locator(".card").filter(has=page.get_by_role("heading", name="Referencia del ERP"))
+            expect(reference).to_contain_text("Sin referencia asignada")
+            expect(page.get_by_role("link", name="Revisar y enviar")).to_have_count(0)
             replay = """async ([url, data]) => {
                 const response = await fetch(url, {method: 'POST', body: new URLSearchParams(data)});
                 return [response.status, response.url];
@@ -306,12 +403,19 @@ def lost_response(demo):
             after = demo.sql(stock_query)[0]
             assert after["OnHand"] == before["OnHand"] and after["Reserved"] - before["Reserved"] == 7
             page.reload()
-            expect(page.locator("body")).to_contain_text(receipt["ExternalOrderId"])
+            expect(badge).to_have_text("Confirmado")
+            expect(reference).to_contain_text(receipt["ExternalOrderId"])
+            history = page.locator(".card").filter(has=page.get_by_role("heading", name="Historial de estados"))
+            accepted = history.get_by_role("row").filter(has=page.get_by_role("cell", name="Confirmado", exact=True))
+            expect(accepted).to_have_count(1)
+            expect(accepted.get_by_role("cell").nth(1)).to_have_text("Pendiente de integración")
+            expect(accepted.get_by_role("cell").nth(2)).to_have_text("Confirmado")
             assert not errors, errors
             totals_after = demo.sql(totals_query)[0]
             assert all(totals_after[key] - value == 1 for key, value in totals_before.items())
             return dict(order=orders[0], receipt=receipt, outbox=messages[0], attempts=attempts,
                         totalsBefore=totals_before, totalsAfter=totals_after,
+                        sellerStates=["Pendiente de integración", "Confirmado"],
                         faultMarkerCount=1, observedUncertain=True, observedSchedule=schedule,
                         stockBefore=before, stockAfter=after)
         finally:

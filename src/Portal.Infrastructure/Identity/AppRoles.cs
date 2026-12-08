@@ -18,6 +18,14 @@ public static class AppRoles
 
     public const string Auditor = "Auditor";
 
+    public const string AssignedOrderReader = "ConsultaPedidosPropios";
+    public const string OperationsReader = "SeguimientoOperativo";
+    public const string IntegrationReader = "DiagnosticoERP";
+
+    public const string RecoveryOperator = "RecuperacionERP";
+    public const string RecoveryRoles = Admin + "," + Operator + "," + RecoveryOperator;
+    public const string AuditRoles = Admin + "," + Operator + "," + Auditor;
+
     // Catálogo de roles reconocidos por PortalPedidos.
     public static IReadOnlyList<string> All { get; } =
         Array.AsReadOnly(new[]
@@ -27,6 +35,10 @@ public static class AppRoles
             SalesSupervisor,
             Operator,
             CommercialManagement,
-            Auditor
+            Auditor,
+            AssignedOrderReader,
+            OperationsReader,
+            IntegrationReader,
+            RecoveryOperator
         });
 }

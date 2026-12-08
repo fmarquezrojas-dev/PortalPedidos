@@ -5,25 +5,17 @@
 }
 <div class="auth-shell">
     <section class="auth-story" aria-label="Portal de gestión comercial">
-        <a class="portal-brand" asp-controller="Account" asp-action="Login"><img src="~/img/brand.svg" width="42" height="42" alt="" /><span>Portal<span class="brand-light">Pedidos</span></span></a>
+        <a class="portal-brand" asp-controller="Account" asp-action="Login"><span class="brand-sign" aria-hidden="true"><i></i><b></b></span><span>Portal<strong>Pedidos</strong></span></a>
         <div class="auth-story-content">
-            <p class="eyebrow light">TU OPERACIÓN, CONECTADA</p>
-            <h2>Cada pedido,<br />un paso <em>adelante.</em></h2>
-            <p class="auth-description">Clientes, equipos y pedidos en un solo lugar. Todo lo que necesitas para dar seguimiento a tu gestión comercial.</p>
-            <div class="auth-workflow" aria-label="Flujo de pedidos">
-                <div class="workflow-step"><span class="workflow-icon"><partial name="_Icon" model='@("orders")' /></span><div><small>01 / PREPARA</small><strong>Del cliente al pedido</strong><span>Organiza productos y cantidades.</span></div><partial name="_Icon" model='@("check")' /></div>
-                <div class="workflow-step"><span class="workflow-icon"><partial name="_Icon" model='@("link")' /></span><div><small>02 / CONECTA</small><strong>Envía con seguimiento</strong><span>Consulta el resultado de tu envío.</span></div><partial name="_Icon" model='@("arrow")' /></div>
-                <div class="workflow-step"><span class="workflow-icon"><partial name="_Icon" model='@("activity")' /></span><div><small>03 / CONTROLA</small><strong>Cada movimiento cuenta</strong><span>Revisa el historial de tus operaciones.</span></div><partial name="_Icon" model='@("check")' /></div>
-            </div>
+            <h2>Portal comercial</h2>
+            <p class="auth-description">Prepara pedidos, consulta tu cartera y sigue las respuestas del ERP.</p>
         </div>
-        <div class="auth-story-footer"><span>GESTIÓN COMERCIAL</span><span>Hecho para avanzar.</span></div>
     </section>
     <main id="main-content" class="auth-main" tabindex="-1">
         <div class="auth-topline"><span class="auth-mobile-brand">PortalPedidos</span><span>ACCESO AL PORTAL</span><partial name="_ThemeToggle" /></div>
         <div class="auth-form-panel">
             <div class="auth-lock"><partial name="_Icon" model='@("lock")' /></div>
-            <p class="eyebrow">BIENVENIDO DE NUEVO</p>
-            <h1>Tu jornada empieza aquí.</h1>
+            <h1>Iniciar sesión</h1>
             <p class="text-muted mb-4">Ingresa con tu cuenta para continuar.</p>
             <form asp-controller="Account" asp-action="Login" method="post" asp-antiforgery="true" data-busy-form>
                 <input asp-for="ReturnUrl" type="hidden" />

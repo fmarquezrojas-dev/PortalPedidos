@@ -6,13 +6,7 @@ Vendedores, supervisores y operadores usan PortalPedidos para saber quién atien
 
 ## Instalación
 
-Desde la raíz del repositorio, en Windows PowerShell con Docker Desktop en modo Linux x64, Compose y el puerto local 8271 libre:
-
-```powershell
-Copy-Item .env.example .env
-.\docker\Initialize-Demo.ps1
-docker compose ps
-```
+En Windows con Docker Desktop en modo Linux x64, haz doble clic en **AbrirPortalDocker.cmd** cada día. El archivo inicia Docker Desktop si hace falta y abre el acceso en el puerto de esta copia. En una instalación nueva te pide confirmación para ejecutar `docker\Initialize-Demo.ps1`. También puedes crear un acceso directo a ese archivo y llamarlo **Abrir PortalPedidos**.
 
 El inicializador construye las aplicaciones .NET 10, prepara SQL Server Developer, aplica las migraciones y carga el catálogo y tres cuentas de demostración. Con los tres servicios saludables, configura la confianza del navegador en el certificado público de esa instalación y abre `https://localhost:8271/Account/Login`. La contraseña inicial de las cuentas se genera en `.docker-local/seed-password`. [Certificado y navegador](docker/README.md#certificados-y-navegador) · [Instalación con SQL Server y Visual Studio](docs/VISUAL-STUDIO.md)
 
@@ -40,6 +34,8 @@ La **cartera abierta** es el modo predeterminado. El vendedor puede preparar ped
 
 El directorio de clientes, el catálogo, la gestión de usuarios y equipos, y la auditoría completan el recorrido. El **Asistente de búsqueda** interpreta expresiones como «pedidos rechazados de este mes» mediante reglas y expresiones regulares. Prepara filtros que el usuario puede abrir con los permisos de su cuenta. [Implementación de la búsqueda](src/Portal.Infrastructure/Services/Search/LocalSearchAssistant.cs)
 
+Auditoría mantiene la búsqueda a la vista. Abre **Filtros** para combinar fechas de Perú, módulo, responsable, acción y referencia de seguimiento. Al cerrar el detalle con Escape vuelves al mismo evento. [Diseño compartido, diferencias por módulo y pruebas visuales](docs/DISENO-PORTAL.md)
+
 ## Arquitectura
 
 La solución utiliza ASP.NET Core MVC y Razor, Identity, Entity Framework Core y SQL Server. El portal y el simulador tienen bases independientes. La comunicación entre ambos utiliza HTTPS, una clave API y referencias estables para reconocer un pedido repetido.
@@ -64,7 +60,7 @@ El servicio de borradores comprueba la cobertura dentro de la transacción que p
 | Revocación o vencimiento antes del envío | En cada caso SQL conserva dos líneas y registra cero mensajes Outbox para el borrador. |
 | Vencimiento después de encolar | El ERP confirma el pedido ya encolado con un recibo y una reserva de dos unidades. |
 
-El informe incluye los identificadores del simulador, los resultados observados en Chromium y las comprobaciones en SQL. La solución se compiló en Windows. El recorrido interactivo con F5 queda pendiente. [Informe de validación](docker/VALIDATION.md) · [Reproducir las pruebas](docker/README.md#pruebas-de-captura-de-pedidos)
+El informe incluye los identificadores del simulador, los resultados observados en Chromium y las comprobaciones en SQL. La solución se compiló en Windows. Para cargar los cinco equipos, la matriz de cargos y los ejemplos de Atención operativa en la instalación de Windows, usa la [carga local de desarrollo](docs/VISUAL-STUDIO.md#dónde-consultar-los-equipos-existentes). [Informe de validación](docker/VALIDATION.md) · [Reproducir las pruebas](docker/README.md#pruebas-de-captura-de-pedidos)
 
 <details>
 <summary>Capturas del portal y de un pedido confirmado</summary>

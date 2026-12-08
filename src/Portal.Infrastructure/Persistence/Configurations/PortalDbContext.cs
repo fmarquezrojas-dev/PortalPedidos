@@ -55,6 +55,10 @@ public class PortalDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SalesTeamMember> SalesTeamMembers
         => Set<SalesTeamMember>();
 
+    public DbSet<ProfessionalPosition> ProfessionalPositions => Set<ProfessionalPosition>();
+    public DbSet<PositionAssignment> PositionAssignments => Set<PositionAssignment>();
+    public DbSet<EmploymentTermination> EmploymentTerminations => Set<EmploymentTermination>();
+
     protected override void ConfigureConventions(
         ModelConfigurationBuilder configurationBuilder)
     {

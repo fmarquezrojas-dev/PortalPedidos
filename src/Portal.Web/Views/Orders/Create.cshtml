@@ -35,25 +35,9 @@
 }
 
 <div class="container-fluid py-4">
-    <p class="section-kicker">PREPARACIÓN DEL PEDIDO</p>
-    <div class="order-form-heading mb-2"><h1 class="h3 mb-0">@pageTitle</h1><span class="badge bg-secondary">Borrador · Sin enviar</span></div>
+    <partial name="_Hero" model='@(("Preparación del pedido", pageTitle, Model.IsEdit ? "Modifica el borrador y revisa los precios actuales antes de guardar." : "Guarda un borrador para preparar el pedido. Las existencias se validarán al enviarlo al ERP.", "shopping-bag"))' />
 
-    <p class="text-muted mb-4">
-        @if (Model.IsEdit)
-        {
-            <text>
-                Modifica el borrador y revisa los precios actuales
-                antes de guardar.
-            </text>
-        }
-        else
-        {
-            <text>
-                Guarda un borrador para preparar el pedido.
-                Las existencias se validarán al enviarlo al ERP.
-            </text>
-        }
-    </p>
+    <div class="order-form-heading mb-2"><span class="badge bg-secondary">Borrador · Sin enviar</span></div>
 
     @if (selectedCustomerUnavailable)
     {

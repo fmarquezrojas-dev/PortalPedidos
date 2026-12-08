@@ -24,8 +24,12 @@ public sealed class SalesTeamPageDto
         = Array.Empty<SalesTeamSummaryDto>();
 
     public bool CanCreate { get; set; }
+    public string? Search { get; set; }
+    public bool? IsActive { get; set; }
 
     public int TotalCount { get; set; }
+    public int ActiveCount { get; set; }
+    public int MatchingCount { get; set; }
 
     public int PageNumber { get; set; } = 1;
 
@@ -43,6 +47,7 @@ public sealed class SalesTeamPageDto
 
 public sealed class SalesTeamMemberDto
 {
+    public string? PositionTitle { get; set; }
     public Guid MembershipId { get; set; }
 
     public string Email { get; set; } = string.Empty;
@@ -56,6 +61,7 @@ public sealed class SalesTeamMemberDto
 
 public sealed class SalesTeamDetailDto : SalesTeamSummaryDto
 {
+    public string? SupervisorPositionTitle { get; set; }
     public bool CanManage { get; set; }
 
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();

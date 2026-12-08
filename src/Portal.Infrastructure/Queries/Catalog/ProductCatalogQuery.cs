@@ -23,7 +23,8 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CatalogAvailability? availability = null)
     {
         string normalizedSearch = search?.Trim() ?? string.Empty;
 
@@ -45,15 +46,6 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
             productsQuery = productsQuery.Matching(normalizedSearch);
         }
 
-        int totalCount = await productsQuery.CountAsync(
-            cancellationToken);
-
-        int totalPages = Math.Max(
-            1,
-            (int)Math.Ceiling(totalCount / (double)pageSize));
-
-        pageNumber = Math.Clamp(pageNumber, 1, totalPages);
-
         var itemsQuery =
             from product in productsQuery
             join stock in _dbContext.InventorySnapshots
@@ -61,7 +53,6 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
                 .Where(stock => stock.WarehouseCode == "01")
                 on product.Id equals stock.ProductId into stockGroup
             from stock in stockGroup.DefaultIfEmpty()
-            orderby product.Name, product.Id
             select new ProductCatalogItemDto
             {
                 Id = product.Id,
@@ -77,7 +68,30 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
                     : stock.ObservedAtUtc
             };
 
-        var items = await itemsQuery
+        var counts = await itemsQuery.GroupBy(item => 1).Select(group => new
+        {
+            Total = group.Count(),
+            Available = group.Count(item => item.AvailableStock > 0),
+            OutOfStock = group.Count(item => item.AvailableStock == 0),
+            NoReading = group.Count(item => item.AvailableStock == null)
+        }).SingleOrDefaultAsync(cancellationToken);
+        var filtered = availability switch
+        {
+            CatalogAvailability.Available => itemsQuery.Where(item => item.AvailableStock > 0),
+            CatalogAvailability.OutOfStock => itemsQuery.Where(item => item.AvailableStock == 0),
+            CatalogAvailability.NoReading => itemsQuery.Where(item => item.AvailableStock == null),
+            _ => itemsQuery
+        };
+        int totalCount = (availability switch
+        {
+            CatalogAvailability.Available => counts?.Available,
+            CatalogAvailability.OutOfStock => counts?.OutOfStock,
+            CatalogAvailability.NoReading => counts?.NoReading,
+            _ => counts?.Total
+        }) ?? 0;
+        int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        pageNumber = Math.Clamp(pageNumber, 1, totalPages);
+        var items = await filtered.OrderBy(item => item.Name).ThenBy(item => item.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -100,6 +114,10 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
             Search = normalizedSearch,
             Items = items,
             TotalCount = totalCount,
+            MatchingCount = counts?.Total ?? 0,
+            Availability = availability,
+            AvailableCount = counts?.Available ?? 0,
+            OutOfStockCount = counts?.OutOfStock ?? 0,
             PageNumber = pageNumber,
             PageSize = pageSize,
             CatalogVersion = syncState?.CurrentVersion ?? 0,

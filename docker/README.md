@@ -6,10 +6,9 @@ de imágenes y el puerto local 8271 libre. SQL Server usa la edición Developer.
 
 ## Primera preparación
 
-Desde la raíz del repositorio, en PowerShell:
+En Windows, abre **AbrirPortalDocker.cmd** en la raíz. Si la copia es nueva, confirma con **S** para ejecutar el inicializador. Para preparar la instalación desde PowerShell, ejecuta:
 
 ```powershell
-Copy-Item .env.example .env
 .\docker\Initialize-Demo.ps1
 ```
 
@@ -45,6 +44,18 @@ para verificar el pedido guardado agrega `--verify-existing`. La prueba adiciona
 invoca con `python -B docker/functional-test.py --project-name portalpedidos-cleancheck --port 8371`
 y detiene brevemente solo su ERP. Usa perfiles de navegador separados si abres dos
 instancias demo: las cookies de localhost no se aíslan por puerto.
+
+## Arranque al entrar en Windows
+
+Desde la raíz del repositorio ejecuta `powershell -NoProfile -ExecutionPolicy Bypass -File .\docker\Inicio-Windows.ps1 Activar`. Puedes cambiar el último argumento por `Estado` o `Desactivar`. El acceso de Inicio apunta a `AbrirPortalDocker.cmd /inicio` y registra el resultado en `%LOCALAPPDATA%\PortalPedidos\inicio.log`. El acceso manual del escritorio funciona también cuando desactivas el automático. El navegador delega la sesión en Identity.
+
+## Revisión comercial en la copia diaria
+
+Con el portal diario abierto, `python -B docker/revision-comercial.py preparar` prepara o reanuda el lote **REV-COM-1**. Requiere Python 3 en Windows y el SDK .NET 10. Los formularios crean usuarios, equipos, titularidades y borradores con identificadores estables. La preparación conserva las titularidades existentes y se detiene si encuentra un cliente del lote asignado a otra persona. Los nueve clientes activos iniciales se complementan con **Comercial Valle Verde** mediante la sincronización del catálogo del ERP.
+
+Dos mensajes quedan programados para el 1 de enero de 2099 mediante el campo existente `NextAttemptAtUtc`. Otros dos pedidos entran con el precio anterior de un SKU sintético cuyo precio cambia en el ERP al encolarlos. El pequeño ejecutable de revisión se ejecuta bajo demanda con el servicio de envío y las políticas del vendedor. El trabajador diario entrega los pedidos y registra las decisiones del simulador. Los arranques de Windows, F5 y Compose son independientes de la preparación.
+
+Después de revisar los pendientes, ejecuta `python -B docker/revision-comercial.py liberar`. La operación registra la liberación y hace elegibles exclusivamente los dos mensajes programados del lote. El trabajador usa sus claves originales y el ERP decide con la fecha, precio y existencias vigentes. Repetir la preparación después de liberar respeta el resultado alcanzado. La verificación de los cinco estados se realiza antes de liberar, con `artifacts\capture-venv\Scripts\python.exe -B docker\verificar-revision.py inicial` en la instalación que conserva la evidencia de inventario inicial.
 
 ## Certificados y navegador
 
@@ -119,7 +130,9 @@ desde la interfaz. El script de prueba de pedidos descrito más abajo sí crea u
 
 ## Arranque, estado y detención
 
-Para arrancar los servicios y comprobar su estado tras la primera preparación, ejecuta estos comandos.
+Cada día, haz doble clic en **AbrirPortalDocker.cmd**. Si Docker Desktop está cerrado, el iniciador lo abre y espera al motor. Si el portal ya está saludable, abre directamente el acceso. Si detuviste los servicios, los arranca con sus volúmenes y certificados y espera a que estén saludables. La dirección se obtiene del puerto que Compose publica para esta copia. Si Windows aún no confía en la CA, la ventana muestra el comando de importación y permanece abierta. Tras importar, recarga la pestaña. Para Visual Studio y SQL Server de Windows usa **IniciarPortal.cmd**.
+
+Para el arranque manual y la consulta del estado, ejecuta:
 
 ```powershell
 docker compose up -d --wait sql erp portal

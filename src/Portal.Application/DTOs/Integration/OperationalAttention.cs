@@ -10,7 +10,7 @@ public sealed record OperationalItem(
     Guid MessageId, long PublicNumber, string CustomerName, IntegrationStatus Status,
     AttentionCategory Category, DateTime CreatedAtUtc, DateTime? LastAttemptAtUtc,
     DateTime NextAttemptAtUtc, DateTime? LeaseUntilUtc, DateTime? CompletedAtUtc,
-    string? LastErrorCode, string? ExternalOrderId);
+    string? LastErrorCode, string? ExternalOrderId, string? DevelopmentScenario);
 
 public sealed record OperationalAttention(
     DateTime AsOfUtc, long? OrderNumber, AttentionCategory? Category,

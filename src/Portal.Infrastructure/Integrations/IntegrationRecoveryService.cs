@@ -251,8 +251,7 @@ public sealed class IntegrationRecoveryService
 
         if (user is null ||
             !user.IsActive ||
-            !((await _userManager.IsInRoleAsync(user, AppRoles.Admin)) ||
-              (await _userManager.IsInRoleAsync(user, AppRoles.Operator))))
+            !(await _userManager.GetRolesAsync(user)).Intersect(AppRoles.RecoveryRoles.Split(',')).Any())
         {
             throw new UnauthorizedAccessException();
         }

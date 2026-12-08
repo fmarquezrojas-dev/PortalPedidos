@@ -10,10 +10,9 @@
 }
 
 <div class="container py-4">
-    <p class="section-kicker">GESTIÓN DE PEDIDOS</p>
-            <h1 class="h3 mb-3">
-        Confirmar envío del pedido #@order.PublicNumber
-    </h1>
+    <partial name="_Hero" model='@(("Gestión de pedidos", $"Confirmar envío del pedido #{order.PublicNumber}", "", "shopping-bag"))' />
+
+
 
     <div asp-validation-summary="All"
          class="text-danger mb-3"

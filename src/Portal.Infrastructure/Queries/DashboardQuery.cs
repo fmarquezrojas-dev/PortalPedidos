@@ -29,6 +29,18 @@ public class DashboardQuery : IDashboardQuery
         _currentUser = currentUser;
     }
 
+    public async Task<IReadOnlyList<CompanyResult>> GetCompanyResultsAsync(CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsAuthenticated || !_currentUser.CanViewCompanyResults)
+            throw new UnauthorizedAccessException();
+
+        return await _db.SalesOrders.AsNoTracking()
+            .GroupBy(o => new { o.Status, o.Currency })
+            .OrderBy(g => g.Key.Status).ThenBy(g => g.Key.Currency)
+            .Select(g => new CompanyResult(g.Key.Status, g.Key.Currency, g.Count(), g.Sum(o => o.Subtotal)))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<DashboardDto> GetAsync(
         CancellationToken cancellationToken = default)
     {

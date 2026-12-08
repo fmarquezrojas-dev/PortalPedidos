@@ -46,7 +46,7 @@ public sealed class IntegrationMonitorQuery
             throw new ArgumentOutOfRangeException(nameof(status));
         }
 
-        var query = BuildQuery();
+        var query = BuildQuery(DateTime.UtcNow);
 
         if (orderNumber.HasValue)
         {
@@ -54,14 +54,16 @@ public sealed class IntegrationMonitorQuery
                 item => item.PublicNumber == orderNumber.Value);
         }
 
+        var counts = await query.GroupBy(item => item.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Status, row => row.Count, cancellationToken);
+        int matchingCount = counts.Values.Sum();
+        int totalCount = status.HasValue ? counts.GetValueOrDefault(status.Value) : matchingCount;
         if (status.HasValue)
         {
             query = query.Where(
                 item => item.Status == status.Value);
         }
-
-        int totalCount = await query.CountAsync(
-            cancellationToken);
 
         int totalPages = Math.Max(
             1,
@@ -84,6 +86,9 @@ public sealed class IntegrationMonitorQuery
             OrderNumber = orderNumber,
             Status = status,
             Items = items,
+            MatchingCount = matchingCount,
+            SucceededCount = counts.GetValueOrDefault(IntegrationStatus.Succeeded),
+            ReviewCount = counts.GetValueOrDefault(IntegrationStatus.DeadLetter),
             TotalCount = totalCount,
             PageNumber = pageNumber,
             PageSize = PageSize
@@ -96,26 +101,13 @@ public sealed class IntegrationMonitorQuery
     {
         RequireAccess();
         DateTime now = DateTime.UtcNow;
-        DateTime cutoff = now - OperationalThresholds.PendingWarningAge;
-        var open = BuildQuery().Where(item =>
-            item.Status != IntegrationStatus.Rejected && item.Status != IntegrationStatus.Succeeded);
+        var classified = BuildQuery(now).Where(item => item.Category.HasValue);
         if (orderNumber.HasValue)
         {
-            open = open.Where(item => item.PublicNumber == orderNumber.Value);
+            classified = classified.Where(item => item.PublicNumber == orderNumber.Value);
         }
 
-        var classified = open.Select(item => new
-        {
-            Item = item,
-            Category = item.Status == IntegrationStatus.DeadLetter ? AttentionCategory.Review
-                : item.Status == IntegrationStatus.Unknown ? AttentionCategory.Uncertain
-                : item.Status == IntegrationStatus.Processing &&
-                    (item.LeaseUntilUtc == null || item.LeaseUntilUtc <= now) ? AttentionCategory.ExpiredLease
-                : item.CreatedAtUtc < cutoff ? AttentionCategory.Delayed
-                : AttentionCategory.Monitoring
-        });
-
-        var counts = await classified.GroupBy(row => row.Category)
+        var counts = await classified.GroupBy(row => row.Category!.Value)
             .Select(group => new { Category = group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.Category, row => row.Count, cancellationToken);
         int total = category.HasValue ? counts.GetValueOrDefault(category.Value) : counts.Values.Sum();
@@ -127,17 +119,17 @@ public sealed class IntegrationMonitorQuery
         }
 
         var items = await classified.OrderBy(row => row.Category)
-            .ThenBy(row => row.Item.CreatedAtUtc).ThenBy(row => row.Item.MessageId)
+            .ThenBy(row => row.CreatedAtUtc).ThenBy(row => row.MessageId)
             .Skip((pageNumber - 1) * PageSize).Take(PageSize)
             .Select(row => new OperationalItem(
-                row.Item.MessageId, row.Item.PublicNumber, row.Item.CustomerName, row.Item.Status,
-                row.Category, row.Item.CreatedAtUtc,
-                _db.IntegrationAttempts.Where(a => a.MessageId == row.Item.MessageId &&
+                row.MessageId, row.PublicNumber, row.CustomerName, row.Status,
+                row.Category!.Value, row.CreatedAtUtc,
+                _db.IntegrationAttempts.Where(a => a.MessageId == row.MessageId &&
                         (a.Operation == "Submit" || a.Operation == "Lookup"))
                     .OrderByDescending(a => a.AttemptNumber)
                     .Select(a => (DateTime?)a.StartedAtUtc).FirstOrDefault(),
-                row.Item.NextAttemptAtUtc, row.Item.LeaseUntilUtc, row.Item.CompletedAtUtc,
-                row.Item.LastErrorCode, row.Item.ExternalOrderId))
+                row.NextAttemptAtUtc, row.LeaseUntilUtc, row.CompletedAtUtc,
+                row.LastErrorCode, row.ExternalOrderId, row.DevelopmentScenario))
             .ToListAsync(cancellationToken);
         var catalog = await _db.CatalogSyncStates.AsNoTracking()
             .SingleOrDefaultAsync(state => state.Id == 1, cancellationToken);
@@ -151,7 +143,7 @@ public sealed class IntegrationMonitorQuery
     {
         RequireAccess();
 
-        var message = await BuildQuery()
+        var message = await BuildQuery(DateTime.UtcNow)
             .SingleOrDefaultAsync(
                 item => item.MessageId == messageId,
                 cancellationToken);
@@ -188,15 +180,27 @@ public sealed class IntegrationMonitorQuery
         };
     }
 
-    private IQueryable<IntegrationMonitorItemDto> BuildQuery()
+    private IQueryable<IntegrationMonitorItemDto> BuildQuery(DateTime now)
     {
+        var cutoff = now - OperationalThresholds.PendingWarningAge;
+        var global = _currentUser.CanViewAllIntegrations;
+        var userId = _currentUser.UserId;
         return
             from message in _db.OutboxMessages.AsNoTracking()
             join order in _db.SalesOrders.AsNoTracking()
                 on message.OrderId equals order.Id
+            where global || order.OwnerUserId == userId
             select new IntegrationMonitorItemDto
             {
                 MessageId = message.Id,
+                DevelopmentScenario = message.DevelopmentScenario,
+                Category = message.Status == IntegrationStatus.Rejected || message.Status == IntegrationStatus.Succeeded ? null
+                    : message.Status == IntegrationStatus.DeadLetter ? AttentionCategory.Review
+                    : message.Status == IntegrationStatus.Unknown ? AttentionCategory.Uncertain
+                    : message.Status == IntegrationStatus.Processing &&
+                        (message.LeaseUntilUtc == null || message.LeaseUntilUtc <= now) ? AttentionCategory.ExpiredLease
+                    : message.CreatedAtUtc < cutoff ? AttentionCategory.Delayed
+                    : AttentionCategory.Monitoring,
                 OrderId = order.Id,
                 PublicNumber = order.PublicNumber,
                 CustomerName = order.CustomerName,
@@ -218,7 +222,7 @@ public sealed class IntegrationMonitorQuery
     private void RequireAccess()
     {
         if (!_currentUser.IsAuthenticated ||
-            !_currentUser.CanViewAllOrders)
+            string.IsNullOrEmpty(_currentUser.UserId) || !_currentUser.CanViewIntegrations)
         {
             throw new UnauthorizedAccessException(
                 "No tienes permiso para consultar las integraciones.");

@@ -55,14 +55,16 @@ public sealed class RoleDirectoryQuery : IRoleDirectoryQuery
         new(
             AppRoles.CommercialManagement,
             "Gerencia comercial",
-            "Rol de gerencia comercial sin permisos específicos.",
-            false),
+            "Consulta indicadores agregados de pedidos de toda la empresa en Resultados comerciales.", true),
 
         new(
             AppRoles.Auditor,
             "Auditor",
-            "Rol de auditoría sin permisos específicos.",
-            false)
+            "Consulta eventos, historial y correlaciones de auditoría en modo lectura.", true),
+        new(AppRoles.AssignedOrderReader, "Consulta documental", "Consulta el resumen, detalle e impresión de pedidos de su titularidad.", true),
+        new(AppRoles.OperationsReader, "Seguimiento operativo", "Consulta incidencias, pendientes e intentos de integración de los pedidos de su titularidad.", true),
+        new(AppRoles.RecoveryOperator, "Recuperación de integraciones", "Consulta el monitor y solicita recuperaciones elegibles con motivo y auditoría.", true),
+        new(AppRoles.IntegrationReader, "Diagnóstico ERP", "Consulta el monitor, la atención operativa y el historial de intentos de toda la instalación.", true)
     };
 
     public RoleDirectoryQuery(
@@ -71,6 +73,13 @@ public sealed class RoleDirectoryQuery : IRoleDirectoryQuery
     {
         _dbContext = dbContext;
         _currentUser = currentUser;
+    }
+
+    public async Task<IReadOnlyList<Portal.Domain.Entities.ProfessionalPosition>> GetPositionsAsync(CancellationToken cancellationToken)
+    {
+        await EnsureAdministratorAsync(cancellationToken);
+        return await _dbContext.ProfessionalPositions.AsNoTracking()
+            .OrderBy(p => p.Area).ThenBy(p => p.Title).ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<RoleDirectoryItemDto>> GetAsync(

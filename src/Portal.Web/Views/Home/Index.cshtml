@@ -7,14 +7,17 @@
     bool canViewOrders = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.ViewOrders)).Succeeded;
     bool canCreateOrders = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.CreateOrders)).Succeeded;
     bool canViewTeams = (await AuthorizationService.AuthorizeAsync(User, AppPolicies.ViewTeams)).Succeeded;
-    bool canOperate = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Operator);
-    string[] roles = { AppRoles.Admin, AppRoles.Seller, AppRoles.SalesSupervisor, AppRoles.Operator, AppRoles.CommercialManagement, AppRoles.Auditor };
+    bool canOperate = PortalAuthorization.HasPermission(User, AppPolicies.ViewIntegrations);
+    var roles = AppRoles.All;
 }
 <div>
-    <section class="home-welcome">
-        <h1>Mi espacio comercial</h1>
+
+    <partial name="_Hero" model='@(("Espacio de trabajo", "Mi espacio comercial", "", "panels-top-left"))' />
+<section class="home-welcome">
+
         <div class="d-flex flex-wrap gap-2">
             @if (canViewOrders) { <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">Abrir resumen <partial name="_Icon" model='@("arrow")' /></a> }
+            @if (PortalAuthorization.HasPermission(User, AppPolicies.CompanyResults)) { <a asp-controller="CompanyResults" asp-action="Index" class="btn btn-primary">Resultados comerciales</a> }
             @if (canCreateOrders) { <a asp-controller="Orders" asp-action="Create" class="btn btn-outline-primary">Crear un pedido</a> }
         </div>
     </section>
@@ -23,6 +26,9 @@
         @if (canViewOrders)
         {
             <div class="col-md-6"><a class="quick-link" asp-controller="Orders" asp-action="Index"><partial name="_Icon" model='@("orders")' /><span><strong>Pedidos</strong><small>Consulta borradores, envíos y resultados.</small></span><partial name="_Icon" model='@("arrow")' /></a></div>
+        }
+        @if (PortalAuthorization.HasPermission(User, AppPolicies.ViewDirectory))
+        {
             <div class="col-md-6"><a class="quick-link" asp-controller="Customers" asp-action="Index"><partial name="_Icon" model='@("users")' /><span><strong>Clientes</strong><small>Encuentra a tu cliente y prepara su pedido.</small></span><partial name="_Icon" model='@("arrow")' /></a></div>
         }
             <div class="col-md-6"><a class="quick-link" asp-controller="Catalog" asp-action="Index"><partial name="_Icon" model='@("box")' /><span><strong>Catálogo</strong><small>Consulta productos, precios y existencias.</small></span><partial name="_Icon" model='@("arrow")' /></a></div>

@@ -6,61 +6,58 @@
     ViewData["Title"] = "Atención operativa";
 }
 <div class="container-fluid py-4">
-    <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">INTEGRACIONES ERP</p>
-            <h1 class="h3 mb-0">Atención operativa</h1>
-        </div>
-        <a asp-action="Index" class="btn btn-outline-secondary">Monitor completo e historial</a>
-    </header>
+    <partial name="_Hero" model='@(("Integraciones ERP", "Atención operativa", "Revisa las operaciones pendientes y su próxima comprobación.", "cable"))' />
+
     @if (Model is null)
     {
         <div class="alert alert-danger" role="alert">No se pudo consultar la bandeja.
             <a href="" class="alert-link">Volver a consultar</a>
         </div>
+        <a asp-action="Index" class="button secondary">Monitor completo e historial</a>
     }
     else
     {
-        var returnUrl = Url.Action("Attention", new { Model.Category, Model.OrderNumber, Model.PageNumber });
+        var listUrl = Microsoft.AspNetCore.Http.Extensions.UriHelper.GetEncodedPathAndQuery(Context.Request);
+        var route = new Dictionary<string, string> { ["category"] = Model.Category?.ToString() ?? "", ["orderNumber"] = Model.OrderNumber?.ToString() ?? "" };
         var catalog = Model.Catalog;
         var catalogStatus = catalog?.LastSuccessAtUtc == null || catalog.CurrentVersion <= 0
             ? "Primera sincronización pendiente"
             : catalog.IsFreshForSubmission(Model.AsOfUtc) ? "Vigente" : "Fuera de vigencia";
-        <form asp-action="Attention" method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
-            <input type="hidden" name="category" value="@Model.Category" />
-            <div>
-                <label for="orderNumber" class="form-label">Número de pedido</label>
-                <input id="orderNumber" name="orderNumber" type="number" min="1" value="@Model.OrderNumber" class="form-control" />
+        <partial name="_Metrics" model='@(new[] { ("Operaciones abiertas", Model.Counts.Values.Sum()), ("Resultado por confirmar", Model.Counts.GetValueOrDefault(AttentionCategory.Uncertain)), ("Requieren revisión", Model.Counts.GetValueOrDefault(AttentionCategory.Review)) })' />
+        <section aria-labelledby="list-heading" class="register mb-4">
+            <div class="table-tools">
+                <div class="list-heading"><h2 id="list-heading">@(Model.Category.HasValue ? OperationalAttentionDisplay.Label(Model.Category.Value) : "Operaciones abiertas")
+                    <span class="total-pill">@Model.TotalCount</span></h2></div>
+                <div class="tools attention-tools">
+                    <form asp-action="Attention" method="get" class="search" role="search">
+                        <input type="hidden" name="category" value="@Model.Category" />
+                        <button aria-label="Buscar por número de pedido"><partial name="_Icon" model='@("search")' /></button>
+                        <input id="orderNumber" name="orderNumber" type="number" min="1" value="@Model.OrderNumber" placeholder="Número de pedido…" aria-label="Número de pedido" />
+                    </form>
+                    @if (Model.Category.HasValue || Model.OrderNumber.HasValue) { <a asp-action="Attention" class="button secondary">Limpiar filtros</a> }
+                    <a asp-action="Index" class="button secondary">Monitor completo e historial</a>
+                </div>
             </div>
-            <button class="btn btn-primary">Buscar / actualizar</button>
-            <a asp-action="Attention" class="btn btn-outline-secondary">Limpiar filtros</a>
-        </form>
-        <nav aria-label="Filtrar por prioridad" class="d-flex flex-wrap gap-2 mb-4">
-            @foreach (var category in Enum.GetValues<AttentionCategory>())
-            {
-                <a asp-action="Attention" asp-route-category="@category" asp-route-orderNumber="@Model.OrderNumber"
-                   aria-current="@(Model.Category == category ? "page" : null)"
-                   class="btn @(Model.Category == category ? "btn-primary" : "btn-outline-primary")">
-                    @OperationalAttentionDisplay.Label(category)
-                    <span class="badge bg-light text-dark">@Model.Counts.GetValueOrDefault(category)</span>
-                </a>
-            }
-        </nav>
-        <section aria-labelledby="list-heading" class="card shadow-sm mb-4">
-            <div class="card-body">
-                <h2 id="list-heading" class="h5">@(Model.Category.HasValue ? OperationalAttentionDisplay.Label(Model.Category.Value) : "Operaciones abiertas")
-                    <span class="badge bg-secondary">@Model.TotalCount</span>
-                </h2>
-                <p class="small text-muted">Consultado el @PortalDateTime.Format(Model.AsOfUtc) · Hora de Perú</p>
+            <div class="tabwrap"><nav aria-label="Filtrar por prioridad" class="tabs">
+                <a asp-action="Attention" asp-route-orderNumber="@Model.OrderNumber" aria-current="@(Model.Category == null ? "page" : null)" class="tab">Todas</a>
+                @foreach (var category in Enum.GetValues<AttentionCategory>())
+                {
+                    <a asp-action="Attention" asp-route-category="@category" asp-route-orderNumber="@Model.OrderNumber" aria-current="@(Model.Category == category ? "page" : null)" class="tab">
+                        @OperationalAttentionDisplay.Label(category) <span class="total-pill">@Model.Counts.GetValueOrDefault(category)</span>
+                    </a>
+                }
+            </nav></div>
+            <div>
+                <p class="small text-muted px-3 py-2">Consultado el @PortalDateTime.Format(Model.AsOfUtc) · Hora de Perú</p>
                 @if (Model.Items.Count == 0)
                 {
-                    <p role="status">@(Model.Category.HasValue || Model.OrderNumber.HasValue ?
-                        "No hay operaciones pendientes con estos filtros." : "No hay operaciones pendientes.")</p>
+                    bool filtered = Model.Category.HasValue || Model.OrderNumber.HasValue;
+                    <partial name="_EmptyList" model='@((filtered ? "No hay operaciones pendientes con estos filtros." : "No hay operaciones pendientes.", (string?)null, filtered))' />
                 }
                 else
                 {
-                    <div class="table-responsive">
-                        <table class="table align-middle">
+                    <div class="tablebox table-responsive">
+                        <table class="attention-table">
                             <thead><tr>
                                 <th>Pedido / cliente</th><th>Situación y acción</th><th>Tiempo en cola</th>
                                 <th>Último intento</th><th>Próxima comprobación</th><th>Referencia ERP</th>
@@ -68,9 +65,10 @@
                             <tbody>
                             @foreach (var item in Model.Items)
                             {
-                                <tr>
-                                    <td><a asp-action="Details" asp-route-id="@item.MessageId" asp-route-returnUrl="@returnUrl">Pedido #@item.PublicNumber</a>
-                                        <div>@item.CustomerName</div></td>
+                                var returnUrl = $"{listUrl}#envio-{item.MessageId}";
+                                <tr id="envio-@item.MessageId">
+                                    <td><div class="cell-main"><div><strong><a class="record-link" asp-action="Details" asp-route-id="@item.MessageId" asp-route-returnUrl="@returnUrl">Pedido #@item.PublicNumber</a></strong>
+                                        <small class="secondary-line">@item.CustomerName</small>@if (item.DevelopmentScenario != null) { <small class="secondary-line">Demo · @item.DevelopmentScenario · envío en pausa</small> }</div></div></td>
                                     <td><strong>@OperationalAttentionDisplay.Label(item.Category)</strong>
                                         <div>@OperationalAttentionDisplay.Guidance(item, Model.AsOfUtc)</div>
                                         @if (item.Category == AttentionCategory.Review && item.CompletedAtUtc.HasValue)
@@ -105,20 +103,8 @@
                             </tbody>
                         </table>
                     </div>
-                    <nav aria-label="Páginas de operaciones" class="d-flex align-items-center gap-3">
-                        <span>Página @Model.PageNumber de @Model.TotalPages</span>
-                        @if (Model.PageNumber > 1)
-                        {
-                            <a asp-action="Attention" asp-route-category="@Model.Category" asp-route-orderNumber="@Model.OrderNumber"
-                               asp-route-pageNumber="@(Model.PageNumber - 1)">Anterior</a>
-                        }
-                        @if (Model.PageNumber < Model.TotalPages)
-                        {
-                            <a asp-action="Attention" asp-route-category="@Model.Category" asp-route-orderNumber="@Model.OrderNumber"
-                               asp-route-pageNumber="@(Model.PageNumber + 1)">Siguiente</a>
-                        }
-                    </nav>
                 }
+                <partial name="_ListPager" model='@(new ListPager(Model.PageNumber, Model.TotalPages, Model.TotalCount, null, route))' />
             </div>
         </section>
         <section aria-labelledby="catalog-heading" class="card">

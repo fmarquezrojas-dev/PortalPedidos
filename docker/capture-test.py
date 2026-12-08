@@ -139,7 +139,15 @@ def migration_check(after):
         assert coverage not in migrations
         return dict(tables=tables, migrations=migrations)
     previous = json.loads((demo.PRIVATE / "capture-upgrade-before.json").read_text(encoding="utf-8"))
-    assert tables == previous["tables"] and migrations == [*previous["migrations"], coverage]
+    expected_upgrade = [
+        coverage,
+        "20261207202608_AddProfessionalPositions",
+        "20261207204656_TrackEmploymentAssignments",
+        "20261208012815_PositionAccessAndDevelopmentScenarios",
+        "20261208013724_DocumentRecoveryPermission",
+    ]
+    assert tables == previous["tables"], "La actualización cambió los históricos comerciales"
+    assert migrations == [*previous["migrations"], *expected_upgrade], migrations
     assert not demo.sql("SELECT Id FROM SalesOrders WHERE CustomerAssignmentId IS NOT NULL")
     assert not demo.sql("SELECT Id FROM CustomerCoverages")
     assert not demo.sql("""SELECT a.Id FROM CustomerAssignments a JOIN Customers c ON a.CustomerId=c.Id

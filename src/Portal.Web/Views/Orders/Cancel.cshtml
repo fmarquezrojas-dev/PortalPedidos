@@ -9,12 +9,11 @@
 }
 
 <div class="container py-4">
+    <partial name="_Hero" model='@(("Gestión de pedidos", $"Cancelar pedido #{Model.PublicNumber}", "", "shopping-bag"))' />
+
     <div class="row justify-content-center">
         <div class="col-lg-8">
-            <p class="section-kicker">GESTIÓN DE PEDIDOS</p>
-            <h1 class="h3 mb-3">
-                Cancelar pedido #@Model.PublicNumber
-            </h1>
+
 
             <div class="card shadow-sm mb-4">
                 <div class="card-body">

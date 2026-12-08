@@ -50,13 +50,25 @@ public sealed class SalesTeamService : ISalesTeamService
 
     public async Task<SalesTeamPageDto> GetPageAsync(
         int pageNumber,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? search = null,
+        bool? isActive = null)
     {
         Actor actor = await GetActorAsync(cancellationToken);
 
         var query = VisibleTeams(actor);
+        search = search?.Trim();
+        if (search?.Length > 100)
+            throw new ArgumentException("La búsqueda no puede superar 100 caracteres.");
+        if (!string.IsNullOrEmpty(search))
+            query = query.Where(team => team.Name.Contains(search) || team.Code.Contains(search));
 
-        int totalCount = await query.CountAsync(cancellationToken);
+        var counts = await query.GroupBy(team => team.IsActive)
+            .Select(group => new { Active = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Active, row => row.Count, cancellationToken);
+        int matchingCount = counts.Values.Sum();
+        int totalCount = isActive.HasValue ? counts.GetValueOrDefault(isActive.Value) : matchingCount;
+        if (isActive.HasValue) query = query.Where(team => team.IsActive == isActive.Value);
 
         int totalPages = Math.Max(
             1,
@@ -79,7 +91,7 @@ public sealed class SalesTeamService : ISalesTeamService
                 SupervisorEmail = _db.Users
                     .Where(user => user.Id == team.SupervisorUserId)
                     .Select(user => user.Email)
-                    .FirstOrDefault() ?? string.Empty,
+                    .FirstOrDefault() ?? "Sin supervisor asignado",
 
                 MemberCount = _db.SalesTeamMembers.Count(member =>
                     member.SalesTeamId == team.Id &&
@@ -91,7 +103,11 @@ public sealed class SalesTeamService : ISalesTeamService
         {
             Items = items,
             CanCreate = actor.IsAdmin,
+            Search = search,
+            IsActive = isActive,
             TotalCount = totalCount,
+            ActiveCount = counts.GetValueOrDefault(true),
+            MatchingCount = matchingCount,
             PageNumber = pageNumber,
             PageSize = PageSize
         };
@@ -113,11 +129,12 @@ public sealed class SalesTeamService : ISalesTeamService
             return null;
         }
 
-        string supervisorEmail = await _db.Users
+        var supervisor = await _db.Users
             .AsNoTracking()
             .Where(user => user.Id == team.SupervisorUserId)
-            .Select(user => user.Email ?? string.Empty)
-            .SingleAsync(cancellationToken);
+            .Select(user => new { Email = user.Email ?? string.Empty,
+                PositionTitle = user.ProfessionalPosition == null ? null : user.ProfessionalPosition.Title })
+            .SingleOrDefaultAsync(cancellationToken);
 
         var memberQuery =
             from member in _db.SalesTeamMembers.AsNoTracking()
@@ -128,6 +145,7 @@ public sealed class SalesTeamService : ISalesTeamService
             {
                 MembershipId = member.Id,
                 Email = user.Email ?? string.Empty,
+                PositionTitle = user.ProfessionalPosition == null ? null : user.ProfessionalPosition.Title,
                 UserIsActive = user.IsActive,
                 JoinedAtUtc = member.JoinedAtUtc,
                 LeftAtUtc = member.LeftAtUtc
@@ -151,7 +169,8 @@ public sealed class SalesTeamService : ISalesTeamService
             Code = team.Code,
             Name = team.Name,
             IsActive = team.IsActive,
-            SupervisorEmail = supervisorEmail,
+            SupervisorEmail = supervisor?.Email ?? "Sin supervisor asignado",
+            SupervisorPositionTitle = supervisor?.PositionTitle,
             MemberCount = members.Count,
             RowVersion = team.RowVersion,
             Members = members,

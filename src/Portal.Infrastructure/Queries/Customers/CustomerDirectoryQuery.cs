@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,16 +65,12 @@ public sealed class CustomerDirectoryQuery : ICustomerDirectoryQuery
 
         // El directorio permite consultar clientes activos e inactivos.
         // La elegibilidad para pedidos no modifica este filtro.
-        if (isActive.HasValue)
-        {
-            bool requiredStatus = isActive.Value;
-
-            query = query.Where(customer =>
-                customer.IsActive == requiredStatus);
-        }
-
-        int totalCount = await query.CountAsync(
-            cancellationToken);
+        var counts = await query.GroupBy(customer => customer.IsActive)
+            .Select(group => new { Active = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Active, row => row.Count, cancellationToken);
+        int matchingCount = counts.Values.Sum();
+        int totalCount = isActive.HasValue ? counts.GetValueOrDefault(isActive.Value) : matchingCount;
+        if (isActive.HasValue) query = query.Where(customer => customer.IsActive == isActive.Value);
 
         int totalPages = Math.Max(
             1,
@@ -151,6 +148,8 @@ public sealed class CustomerDirectoryQuery : ICustomerDirectoryQuery
             Search = normalizedSearch,
             IsActive = isActive,
 
+            ActiveCount = counts.GetValueOrDefault(true),
+            MatchingCount = matchingCount,
             TotalCount = totalCount,
             PageNumber = currentPage,
             PageSize = PageSize,

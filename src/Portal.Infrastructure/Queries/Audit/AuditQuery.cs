@@ -38,7 +38,7 @@ public class AuditQuery : IAuditQuery
     public async Task<AuditPageDto> SearchAsync(AuditSearchDto filters,
         CancellationToken cancellationToken = default)
     {
-        await RequireOperatorAsync();
+        await RequireAuditReaderAsync();
         ArgumentNullException.ThrowIfNull(filters);
         string? search = string.IsNullOrWhiteSpace(filters.Search) ? null : filters.Search.Trim();
         string? module = string.IsNullOrWhiteSpace(filters.Module) ? null : filters.Module.Trim();
@@ -50,6 +50,11 @@ public class AuditQuery : IAuditQuery
             throw new ArgumentException("El módulo seleccionado no es válido.");
         if (actorType is not null && actorType is not ("User" or "System"))
             throw new ArgumentException("El tipo de responsable no es válido.");
+        if (filters.ActorUserId?.Length > 450)
+            throw new ArgumentException("El identificador de la cuenta es demasiado largo.");
+        string? result = string.IsNullOrWhiteSpace(filters.Result) ? null : filters.Result;
+        if (result is not (null or "Completed" or "Pending" or "Error" or "Recorded"))
+            throw new ArgumentException("El resultado seleccionado no es válido.");
         var range = PeruDateRange.Bounds(filters.From, filters.To);
         var events = _db.AuditEvents.AsNoTracking();
         if (range.FromUtc.HasValue) events = events.Where(item => item.OccurredAtUtc >= range.FromUtc.Value);
@@ -57,6 +62,8 @@ public class AuditQuery : IAuditQuery
         if (module is not null) events = events.Where(item => item.Action.StartsWith(module + "."));
         if (action is not null) events = events.Where(item => item.Action == action);
         if (actorType is not null) events = events.Where(item => item.ActorType == actorType);
+        if (!string.IsNullOrEmpty(filters.ActorUserId))
+            events = events.Where(item => item.ActorUserId == filters.ActorUserId);
         if (filters.CorrelationId.HasValue) events = events.Where(item => item.CorrelationId == filters.CorrelationId.Value);
         int pageNumber = filters.PageNumber;
 
@@ -69,6 +76,7 @@ public class AuditQuery : IAuditQuery
             select new AuditListItemDto
             {
                 Id = audit.Id,
+                CorrelationId = audit.CorrelationId,
                 OccurredAtUtc = audit.OccurredAtUtc,
                 ActorUserId = audit.ActorUserId,
                 ActorEmail = user == null ? null : user.Email,
@@ -80,7 +88,14 @@ public class AuditQuery : IAuditQuery
 
         if (search is not null)
         {
+            var actionCodes = AuditActions.Known.Where(entry =>
+                entry.Value.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase))
+                .Select(entry => entry.Key).ToArray();
+            bool isEventId = long.TryParse(search.TrimStart('#'), out long eventId);
+            bool isTrace = Guid.TryParse(search, out var trace);
             query = query.Where(item =>
+                (isTrace && item.CorrelationId == trace) ||
+                actionCodes.Contains(item.Action) || (isEventId && item.Id == eventId) ||
                 item.Action.Contains(search) ||
                 item.EntityType.Contains(search) ||
                 item.EntityId.Contains(search) ||
@@ -88,8 +103,21 @@ public class AuditQuery : IAuditQuery
                  item.ActorEmail.Contains(search)));
         }
 
-        int totalCount = await query.CountAsync(
-            cancellationToken);
+        var counts = await query.GroupBy(item => new { item.Action, item.ActorType })
+            .Select(group => new { group.Key.Action, group.Key.ActorType, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+        var recent = await query.OrderByDescending(item => item.OccurredAtUtc).ThenByDescending(item => item.Id)
+            .Take(8).Select(item => new AuditSample(item.Action, item.ActorType)).ToListAsync(cancellationToken);
+        recent.Reverse();
+        if (result != null)
+        {
+            var known = AuditActions.Known.Where(entry => result == "Recorded" || entry.Value.Result == result)
+                .Select(entry => entry.Key).ToArray();
+            query = result == "Recorded" ? query.Where(item => !known.Contains(item.Action))
+                : query.Where(item => known.Contains(item.Action));
+        }
+        int totalCount = counts.Where(item => result == null || AuditActions.Result(item.Action) == result)
+            .Sum(item => item.Count);
 
         int totalPages = Math.Max(
             1,
@@ -109,11 +137,24 @@ public class AuditQuery : IAuditQuery
 
         return new AuditPageDto
         {
+            Actors = await (from id in _db.AuditEvents.Select(e => e.ActorUserId)
+                                .Where(id => id != null).Distinct()
+                            join user in _db.Users on id equals user.Id into users
+                            from account in users.DefaultIfEmpty()
+                            let label = account.Email ?? id!
+                            orderby label, id
+                            select new AuditActor(id!, label)).ToListAsync(cancellationToken),
+            HistoricalActions = await _db.AuditEvents.Select(e => e.Action).Distinct()
+                .ToListAsync(cancellationToken),
             Search = search,
-            Filters = new AuditSearchDto { Search = search, Module = module, EventCode = action,
-                ActorType = actorType, From = filters.From, To = filters.To,
+            Filters = new AuditSearchDto { Result = result, Search = search, Module = module, EventCode = action,
+                ActorType = actorType, ActorUserId = filters.ActorUserId, From = filters.From, To = filters.To,
                 CorrelationId = filters.CorrelationId, PageNumber = pageNumber },
             Items = items,
+            MatchingCount = counts.Sum(item => item.Count),
+            AutomaticCount = counts.Where(item => item.ActorType == "System").Sum(item => item.Count),
+            ReviewCount = counts.Where(item => AuditActions.Result(item.Action) is "Error" or "Pending").Sum(item => item.Count),
+            Recent = recent,
             TotalCount = totalCount,
             PageNumber = pageNumber,
             PageSize = PageSize
@@ -124,9 +165,9 @@ public class AuditQuery : IAuditQuery
         long id,
         CancellationToken cancellationToken = default)
     {
-        await RequireOperatorAsync();
+        await RequireAuditReaderAsync();
 
-        return await (
+        var detail = await (
             from audit in _db.AuditEvents.AsNoTracking()
             join user in _db.Users.AsNoTracking()
                 on audit.ActorUserId equals user.Id
@@ -147,9 +188,19 @@ public class AuditQuery : IAuditQuery
                 SummaryJson = audit.SummaryJson
             })
             .SingleOrDefaultAsync(cancellationToken);
+        if (detail != null && detail.CorrelationId != Guid.Empty)
+        {
+            detail.Related = await _db.AuditEvents.AsNoTracking()
+                .Where(item => item.CorrelationId == detail.CorrelationId)
+                .OrderByDescending(item => item.OccurredAtUtc).ThenByDescending(item => item.Id)
+                .Take(8).Select(item => new AuditListItemDto {
+                    Id = item.Id, Action = item.Action, OccurredAtUtc = item.OccurredAtUtc })
+                .ToListAsync(cancellationToken);
+        }
+        return detail;
     }
 
-    private async Task RequireOperatorAsync()
+    private async Task RequireAuditReaderAsync()
     {
         string? userId = _currentUser.UserId;
 
@@ -164,11 +215,10 @@ public class AuditQuery : IAuditQuery
 
         if (user is null ||
             !user.IsActive ||
-            !((await _userManager.IsInRoleAsync(user, AppRoles.Admin)) ||
-              (await _userManager.IsInRoleAsync(user, AppRoles.Operator))))
+            !(await _userManager.GetRolesAsync(user)).Intersect(AppRoles.AuditRoles.Split(',')).Any())
         {
             throw new UnauthorizedAccessException(
-                "Solo un administrador u operador activo puede consultar la auditoría.");
+                "Se requiere una cuenta activa con acceso a auditoría.");
         }
     }
 }

@@ -26,7 +26,7 @@ jobs:
         # El setup de la demo asigna los secretos a los UID de los contenedores.
         run: |
           sudo env "PATH=$PATH" "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/capture-chromium" \
-            pwsh -NoProfile -File docker/Test-Capture.ps1 -MeasureBaseline -Python "$RUNNER_TEMP/capture-venv/bin/python"
+            pwsh -NoProfile -File docker/Test-Capture.ps1 -MeasureBaseline -Portfolio -Python "$RUNNER_TEMP/capture-venv/bin/python"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

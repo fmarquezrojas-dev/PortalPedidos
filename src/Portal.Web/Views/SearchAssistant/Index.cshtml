@@ -3,7 +3,7 @@
 @using Portal.Web.Formatting
 @{ ViewData["Title"] = "Asistente de búsqueda"; }
 <div class="assistant-page">
-    <div class="page-heading"><p class="section-kicker">ENCUENTRA LO QUE NECESITAS</p><h1>Asistente de búsqueda</h1><p class="text-muted">Escribe una búsqueda corta para preparar los filtros de pedidos, clientes o productos.</p></div>
+    <partial name="_Hero" model='@(("Consulta del portal", "Asistente de búsqueda", "Escribe una búsqueda corta para preparar los filtros de pedidos, clientes o productos.", "search"))' />
     <div class="card"><div class="card-body">
         <form asp-action="Index" method="post" asp-antiforgery="true">
             <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>

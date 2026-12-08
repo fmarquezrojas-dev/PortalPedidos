@@ -34,19 +34,12 @@ echo [1/3] Restaurando y compilando la solucion...
 dotnet build "PortalPedidos.slnx" --nologo
 if errorlevel 1 goto failed
 echo [2/3] Iniciando ERP y portal...
-start "PortalPedidos - ERP" cmd.exe /d /k ""%~f0" api"
-start "PortalPedidos - Web" cmd.exe /d /k ""%~f0" web"
-echo [3/3] Esperando respuesta de ambos servicios...
-powershell.exe -NoLogo -NoProfile -Command "$until=(Get-Date).AddSeconds(120); do { try { $a=Invoke-RestMethod 'https://localhost:7117/health' -TimeoutSec 2; $w=Invoke-RestMethod 'https://localhost:7271/health' -TimeoutSec 2; if ($a.service -eq 'ErpSimulator.Api' -and $w.service -eq 'Portal.Web') { exit 0 } } catch {}; Start-Sleep -Seconds 1 } while ((Get-Date) -lt $until); exit 1"
-if errorlevel 1 (
- echo Los servicios no respondieron a tiempo. Revisa los mensajes en sus dos ventanas.
- echo Verifica las conexiones SQL, los secretos existentes y el certificado HTTPS de desarrollo.
- goto failed
-)
+powershell.exe -NoLogo -NoProfile -File "%~dp0scripts\Iniciar-ServiciosLocales.ps1"
+if errorlevel 1 goto failed
+exit /b 0
 :open
 start "" "https://localhost:7271/Account/Login"
-echo El portal esta disponible. Conserva abiertas las ventanas del ERP y Web.
-echo Para detenerlos, pulsa Ctrl+C en cada ventana o cierra sus consolas.
+echo El portal ya estaba en ejecucion. Su sesion de inicio conserva el control.
 exit /b 0
 :api
 title PortalPedidos - ERP

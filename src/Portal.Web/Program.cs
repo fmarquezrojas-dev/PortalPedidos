@@ -46,6 +46,8 @@ using Portal.Infrastructure.Services.Customers;
 
 
 // Comandos de mantenimiento
+bool windowsDemo = args.Contains("--windows-demo");
+bool windowsAttention = args.Contains("--windows-attention");
 bool seedRoles = args.Contains("--seed-roles");
 bool demoMigrate = args.Contains("--demo-migrate");
 bool seedUsers = args.Contains("--seed-users");
@@ -53,7 +55,7 @@ bool checkErp = args.Contains("--check-erp");
 bool syncCatalog = args.Contains("--sync-catalog");
 
 bool isMaintenanceCommand =
-    demoMigrate ||
+    windowsDemo || windowsAttention || demoMigrate ||
     seedRoles ||
     seedUsers ||
     checkErp ||
@@ -62,7 +64,7 @@ bool isMaintenanceCommand =
 // La creación de roles y usuarios puede ejecutarse conjuntamente.
 // Las operaciones del catálogo deben ejecutarse por separado.
 int commandGroups =
-    (demoMigrate ? 1 : 0) +
+    (windowsDemo ? 1 : 0) + (windowsAttention ? 1 : 0) + (demoMigrate ? 1 : 0) +
     (seedRoles || seedUsers ? 1 : 0) +
     (checkErp ? 1 : 0) +
     (syncCatalog ? 1 : 0);
@@ -70,14 +72,13 @@ int commandGroups =
 if (commandGroups > 1)
 {
     throw new InvalidOperationException(
-        "Ejecuta por separado la preparación de usuarios, " +
-        "--check-erp y --sync-catalog.");
+        "Ejecuta un solo comando de mantenimiento por vez. --seed-roles y --seed-users pueden combinarse.");
 }
 
 // Los comandos de mantenimiento se procesan por separado de la configuración de ASP.NET Core.
 var builder = WebApplication.CreateBuilder(
     args.Where(arg =>
-        arg != "--demo-migrate" &&
+        arg != "--windows-demo" && arg != "--windows-attention" && arg != "--demo-migrate" &&
         arg != "--seed-roles" &&
         arg != "--seed-users" &&
         arg != "--check-erp" &&
@@ -437,9 +438,13 @@ if (isMaintenanceCommand &&
     !app.Environment.IsDevelopment())
 {
     throw new InvalidOperationException(
-        "Los comandos --seed-roles, --seed-users, " +
-        "--check-erp y --sync-catalog solo pueden ejecutarse " +
-        "en el entorno Development.");
+        "Los comandos de mantenimiento local requieren el entorno Development.");
+}
+
+if (windowsDemo || windowsAttention)
+{
+    await WindowsDemo.RunAsync(app, onlyAttention: windowsAttention);
+    return;
 }
 
 // Sincronización manual del catálogo
@@ -725,10 +730,11 @@ app.UseAuthorization();
 // Los controladores siguen recorriendo autenticación y autorización.
 app.MapStaticAssets().ShortCircuit();
 
+// La colección del manifiesto debe llegar a las acciones MVC que renderizan los enlaces de Razor.
+app.MapControllers().WithStaticAssets();
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 // Indica que el servidor atiende solicitudes.
 // No comprueba SQL Server ni la conexión con el ERP.
@@ -743,4 +749,5 @@ app.MapGet("/health", () =>
 
 app.MapPortalHealthChecks();
 
+LocalLauncher.ObserveInput(app.Lifetime);
 app.Run();

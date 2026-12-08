@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
@@ -49,7 +50,7 @@ public sealed class OrderQuery : IOrderQuery
         Currency = order.Currency, CreatedAtUtc = order.CreatedAtUtc
     };
 
-    private IQueryable<SalesOrder> FilteredOrders(OrderSearchFilterDto filters)
+    private IQueryable<SalesOrder> FilteredOrders(OrderSearchFilterDto filters, bool includeStatus = true)
     {
         // El alcance se aplica antes de cualquier búsqueda, exportación o paginación.
         var query = VisibleOrders();
@@ -68,7 +69,7 @@ public sealed class OrderQuery : IOrderQuery
             query = query.Where(order => order.CustomerCode.Contains(search) ||
                 order.CustomerName.Contains(search) || (hasNumber && order.PublicNumber == number));
         }
-        if (filters.Status.HasValue) query = query.Where(order => order.Status == filters.Status.Value);
+        if (includeStatus && filters.Status.HasValue) query = query.Where(order => order.Status == filters.Status.Value);
         return query;
     }
 
@@ -86,14 +87,18 @@ public sealed class OrderQuery : IOrderQuery
     public async Task<OrderListPageDto> SearchAsync(OrderSearchFilterDto filters,
         int pageNumber, int pageSize, CancellationToken cancellationToken = default)
     {
-        var query = FilteredOrders(filters);
+        var query = FilteredOrders(filters, includeStatus: false);
         string normalizedSearch = filters.Search?.Trim() ?? string.Empty;
         OrderStatus? status = filters.Status;
 
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        int totalCount = await query.CountAsync(
-            cancellationToken);
+        var counts = await query.GroupBy(order => order.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Status, row => row.Count, cancellationToken);
+        int matchingCount = counts.Values.Sum();
+        int totalCount = status.HasValue ? counts.GetValueOrDefault(status.Value) : matchingCount;
+        if (status.HasValue) query = query.Where(order => order.Status == status.Value);
 
         int totalPages = Math.Max(
             1,
@@ -128,6 +133,9 @@ public sealed class OrderQuery : IOrderQuery
             To = filters.To,
             Items = items,
 
+            ConfirmedCount = counts.GetValueOrDefault(OrderStatus.Confirmed),
+            MatchingCount = matchingCount,
+            QueuedCount = counts.GetValueOrDefault(OrderStatus.Queued),
             TotalCount = totalCount,
             PageNumber = pageNumber,
             PageSize = pageSize,

@@ -1,0 +1,12 @@
+@model IReadOnlyList<Portal.Application.DTOs.Dashboard.CompanyResult>
+@{ ViewData["Title"] = "Resultados comerciales"; }
+<div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Dirección", "Resultados comerciales", "Pedidos de toda la empresa, acumulados por estado y moneda.", "layout-dashboard"))' />
+    <section class="register"><div class="tablebox"><table>
+        <caption>@Model.Sum(r => r.Count) pedidos · Importes referenciales sin impuestos</caption>
+        <thead><tr><th>Estado del pedido</th><th>Pedidos</th><th>Moneda</th><th>Importe acumulado</th></tr></thead>
+        <tbody>@foreach (var row in Model) {
+            <tr><td><partial name="_OrderStatus" model="row.Status" /></td><td>@row.Count</td><td>@row.Currency</td><td>@row.Subtotal.ToString("N2")</td></tr>
+        }</tbody>
+    </table></div></section>
+</div>

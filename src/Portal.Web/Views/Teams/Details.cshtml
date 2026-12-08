@@ -10,6 +10,8 @@
 }
 
 <div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Organización comercial", Model.Name, "", "network"))' />
+
     @if (TempData["SuccessMessage"] is string successMessage)
     {
         <div class="alert alert-success" role="status">
@@ -28,8 +30,7 @@
                 align-items-center gap-3 mb-4">
         <div>
             <div class="small text-muted">@Model.Code</div>
-            <p class="section-kicker">ORGANIZACIÓN COMERCIAL</p>
-            <h1 class="h3 mb-2">@Model.Name</h1>
+
 
             @if (Model.IsActive)
             {
@@ -41,7 +42,8 @@
             }
         </div>
 
-        <a asp-action="Index"
+        @{ string? returnUrl = Context.Request.Query["returnUrl"]; }
+        <a href="@(Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index"))"
            class="btn btn-outline-secondary">
             Volver a equipos
         </a>
@@ -54,6 +56,7 @@
                     <div class="small text-muted">Supervisor</div>
                     <div class="fw-semibold">
                         @Model.SupervisorEmail
+                        @if (Model.SupervisorPositionTitle is not null) { <small class="secondary-line">@Model.SupervisorPositionTitle</small> }
                     </div>
                 </div>
 
@@ -153,7 +156,9 @@
                             @foreach (var member in Model.Members)
                             {
                                 <tr>
-                                    <td>@member.Email</td>
+                                    <td>@member.Email
+                                        @if (member.PositionTitle is not null) { <small class="secondary-line">@member.PositionTitle</small> }
+                                    </td>
 
                                     <td>
                                         @if (member.UserIsActive)

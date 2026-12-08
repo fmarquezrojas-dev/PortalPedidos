@@ -7,11 +7,11 @@ using System.Data.Common;
 using Portal.Application.DTOs.Integration;
 using Portal.Application.Interfaces.Integration;
 using Portal.Domain.Enums;
-using Portal.Infrastructure.Identity;
+using Portal.Web.Security;
 
 namespace Portal.Web.Controllers;
 
-[Authorize(Roles = AppRoles.Admin + "," + AppRoles.Operator)]
+[Authorize(Policy = AppPolicies.ViewIntegrations)]
 [ResponseCache(
     NoStore = true,
     Location = ResponseCacheLocation.None)]
@@ -94,7 +94,7 @@ public sealed class IntegrationController : Controller
         }
 
         ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action(nameof(Index));
-        if (model.Message.Status == IntegrationStatus.DeadLetter)
+        if (model.Message.Status == IntegrationStatus.DeadLetter && PortalAuthorization.HasPermission(User, AppPolicies.RecoverIntegrations))
         {
             try
             {

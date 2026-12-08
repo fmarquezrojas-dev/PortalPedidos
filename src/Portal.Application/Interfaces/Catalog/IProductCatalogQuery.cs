@@ -10,5 +10,6 @@ public interface IProductCatalogQuery
         string? search,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        CatalogAvailability? availability = null);
 }

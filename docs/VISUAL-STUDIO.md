@@ -60,6 +60,10 @@ La semilla crea 10 clientes, 30 productos y sus existencias en el simulador. En 
 2. Comprueba `https://localhost:7117/health/ready` para el ERP y `https://localhost:7271/health/ready` para el portal. Un HTTP 200 indica que el servicio puede acceder a su base.
 3. Entra en `https://localhost:7271/Account/Login` como vendedor y abre **Catálogo**. El trabajador sincroniza los datos del simulador.
 
+Si el botón verde muestra **Portal.Web / https**, F5 inicia únicamente la web. En la barra de herramientas abre el desplegable del proyecto de inicio, selecciona **Portal completo** y pulsa **F5**. Si el perfil no aparece, abre la solución completa y, en sus propiedades de inicio, selecciona varios proyectos y marca **Iniciar** para **ErpSimulator.Api** y **Portal.Web**. El ERP atiende el catálogo y la integración. Identity comprueba el acceso en la base configurada por **Portal.Web**.
+
+En este equipo, los secretos de desarrollo apuntan a **PortalDb** y **ErpSimulatorDb** en SQL Server de Windows. Docker utiliza **PortalPedidosDockerDemo** y **ErpSimulatorDockerDemo** dentro de Compose. `admin@portal.test` existe en ambos directorios con contraseñas independientes. La contraseña de la semilla local de Docker corresponde a la instalación de Docker.
+
 Para verificar la conexión y solicitar una sincronización explícita desde PowerShell, mantén el ERP en marcha. Estos comandos reutilizan los binarios de Debug compilados por Visual Studio:
 
 ```powershell
@@ -67,7 +71,72 @@ dotnet run --project src/Portal.Web --no-build --no-launch-profile -- --environm
 dotnet run --project src/Portal.Web --no-build --no-launch-profile -- --environment Development --sync-catalog
 ```
 
-Para arrancar desde PowerShell en lugar del IDE, cierra primero los procesos que ocupen los mismos puertos y ejecuta `.\IniciarPortal.cmd`. El iniciador compila la solución, abre ambos servicios y espera a que respondan antes de abrir el portal.
+Para arrancar desde PowerShell en lugar del IDE, ejecuta `.\IniciarPortal.cmd`. El iniciador compila en Debug y abre el portal cuando ambos servicios responden. Para pasar a F5, pulsa **Entrar** en la consola **PortalPedidos - Inicio conjunto** o cierra esa ventana. Así se liberan los puertos y las DLL de ambos proyectos. Si la sesión se inició en Visual Studio, utiliza **Depurar → Detener depuración** (`Mayús+F5`).
+
+### Dónde consultar los equipos existentes
+
+La carga de Windows resuelve los equipos por código y las personas por correo en `PortalDb`. Tanto la carga local como la de Docker leen [las cinco definiciones comerciales](../src/Portal.Web/Development/commercial-teams.json). Cada instalación mantiene sus propias relaciones e identificadores.
+
+| Instalación | Portal | ERP | Bases del portal y del ERP | Equipos en el directorio |
+| --- | --- | --- | --- | ---: |
+| Windows, perfil HTTPS | `localhost:7271` | `localhost:7117` | `localhost` · `PortalDb` y `ErpSimulatorDb`, esquema `dbo` | 5 |
+| Docker, proyecto `portalpedidos-demo` | `localhost:8271` → `portal:8443` | `erp:8443` dentro de Compose | `sql:1433` · `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo`, esquema `dbo` | 5 |
+
+Con el ERP de desarrollo en 7117 y desde la raíz de PortalPedidosWork, ejecuta en PowerShell:
+
+```powershell
+.\scripts\Cargar-DemoLocal.ps1
+```
+
+La carga aplica las migraciones locales, registra los roles y crea las cuentas y relaciones que faltan. **Roles y permisos → Cargos y áreas** muestra trece cargos con su función, fuente profesional y política de acceso. **Usuarios** muestra por separado el cargo vigente y los roles efectivos. La cuenta `vendedor@portal.test` forma parte de Costa Norte. `rev.sierra.a@portal.test` permite comprobar el alcance de un vendedor de la Sierra.
+
+En **Integraciones → Atención operativa**, los cinco pedidos identificados como `WIN-ATN-01` a `05` tienen el envío automático en pausa. El clasificador utiliza la hora UTC actual también para estos pedidos. Al superar cinco minutos, el pendiente reciente pasa de **Seguimiento normal** a **Pendiente con demora**. Una recuperación manual del caso de revisión pasa primero a **Resultado ERP por confirmar** y deja su motivo en Auditoría. Para reconstruir solo estas muestras, conservando números de pedido e historial de recuperaciones, ejecuta:
+
+```powershell
+.\scripts\Cargar-DemoLocal.ps1 -SoloAtencion
+```
+
+La bandeja excluye los mensajes completados con éxito o rechazo. Para las operaciones abiertas aplica este orden:
+
+| Prioridad | Pestaña | Condición del servicio |
+| --- | --- | --- |
+| 1 | Requiere revisión | `DeadLetter`. El detalle muestra el intento, el código y el fin del procesamiento. |
+| 2 | Resultado ERP por confirmar | `Unknown`, incluso si su antigüedad supera cinco minutos. |
+| 3 | Procesamiento con plazo vencido | `Processing` con concesión ausente o vencida. |
+| 4 | Pendiente con demora | Otra operación abierta creada hace más de cinco minutos. |
+| 5 | Seguimiento normal | Las demás operaciones abiertas. |
+
+Los intentos y la próxima comprobación se muestran en el detalle. La prioridad se calcula con el estado, la concesión y la antigüedad del mensaje. El envío en pausa se limita a las cinco muestras marcadas en Outbox.
+
+| Perfil | Acciones comprobables en el servidor | Alcance |
+| --- | --- | --- |
+| Cuenta autenticada | `GET /Catalog` | Catálogo compartido |
+| Vendedor | `/MyPortfolio`, `/Orders/Create`, `/Orders/Edit`, `/Orders/Submit`, `/Orders/Cancel` | Pedidos propios y clientes elegibles |
+| SupervisorComercial | `/Teams/Details`, `/TeamPortfolio`, `/Orders`, `POST /Teams/AddMember` y `RemoveMember` | Equipos supervisados y pedidos propios |
+| GerenciaComercial | `GET /CompanyResults` | Totales por estado y moneda para toda la instalación |
+| ConsultaPedidosPropios | `GET /Orders`, `/Orders/Details`, `/Orders/Print`, `/Orders/Export` | Titular del pedido |
+| SeguimientoOperativo | `GET /Integration`, `/Integration/Attention`, `/Integration/Details` | Titular del pedido asociado |
+| DiagnosticoERP | Mismas consultas del monitor | Toda la instalación |
+| RecuperacionERP | Monitor, `GET /IntegrationRecovery/Index` y `POST /IntegrationRecovery/Confirm` | Mensajes elegibles. La confirmación exige motivo y versión vigente |
+| Auditor | `GET /Audit`, `/Audit/Details` | Eventos e historial en lectura |
+| Operador | Monitor, recuperación, auditoría y consulta de pedidos | Instalación |
+| Administrador | `/Users/Create`, `/Users/Edit`, `/Users/Position`, `/Roles`, `/Roles/Positions`, `/Teams/Create` | Administración explícita del portal |
+
+Las credenciales de las cuentas nuevas se guardan cifradas para el usuario de Windows en `%LOCALAPPDATA%\PortalPedidos\DemoWindows`. Para iniciar sesión con una cuenta de demostración desde el navegador, consulta su contraseña local en PowerShell. Usa `comercial.xml` para las cuentas `rev.*` y las cuentas `demo.*` de consulta, `recuperacion.xml` para `demo.recuperacion@portal.test` y `ti.xml` para `demo.ti@portal.test`.
+
+```powershell
+(Import-Clixml "$env:LOCALAPPDATA\PortalPedidos\DemoWindows\comercial.xml").GetNetworkCredential().Password
+```
+
+El SQL de Docker tiene su propio volumen `portalpedidos-demo_sql-data` y su puerto TCP es interno. Los códigos `REV-CENTRO`, `REV-COSTA`, `REV-ORIENTE`, `REV-SIERRA` y `REV-SUR` proceden del lote `REV-COM-1`. El script hizo el alta mediante el formulario de Equipos e incorporó dos vendedores por equipo. La auditoría registra cinco altas y diez incorporaciones. Para consultar el lote, abre **PortalPedidos - Docker**. [Preparación del lote](../docker/revision-comercial.py)
+
+Los códigos `EQ-01`, `EQ-02` y `EQ-03` pertenecen a la muestra HTML de Lima, Sur y Norte. La migración de equipos creó las tablas. Las copias aisladas de prueba también tienen un juego propio con `supervisor1` y `supervisor2`. [Prototipo](../docs%20dise%C3%B1o%20nuevo/portalpedidos-ui/index.html) · [Migración](../src/Portal.Infrastructure/Persistence/Migrations/20261005191425_AddSalesTeams.cs) · [Datos de prueba de cartera](../docker/portfolio-fixture.sql)
+
+### Pausa del depurador al cargar Clientes
+
+El 7 de diciembre de 2026, Visual Studio se detuvo en `CustomerDirectoryQuery.SearchAsync` durante el conteo por estado. La petición era `GET /Customers`, con identificador `0HNQKKSCM6TLM:0000001D`. La pila mostraba `RelationalConnection.OpenInternalAsync` y `ExecuteReaderAsync`. En el flujo HTTP/2 29, Kestrel registró `RstStreamReceived` y `Aborted`. Su fuente de cancelación ya estaba activada. La excepción era `TaskCanceledException`, sin excepción interna.
+
+MVC proporciona el token de la petición a `CustomersController.Index`. La acción lo pasa a `SearchAsync`, que lo entrega a `ToDictionaryAsync` y a la lectura de la página. Así, una petición cuya conexión se ha abandonado puede interrumpir el trabajo de EF. Para diagnosticar otra pausa, conserva el identificador de la petición, comprueba el estado del flujo en Kestrel y contrasta su resultado con el de la siguiente navegación en el navegador.
 
 ## Comprobar una suplencia
 
@@ -82,4 +151,4 @@ Para arrancar desde PowerShell en lugar del IDE, cierra primero los procesos que
 4. En la sesión administrativa, escribe un motivo y pulsa **Revocar suplencia**. Desde la confirmación que sigue abierta, el suplente marca la casilla y pulsa **Confirmar envío**. El servidor devuelve HTTP 409 y muestra **Editar borrador**. Al abrirlo, siguen las dos líneas y sus cantidades. La prueba automática de cartera contrasta además que el borrador tiene cero mensajes Outbox.
 5. Si la restricción se activó solo para la prueba, elimina esa clave con `dotnet user-secrets remove "CustomerPortfolio:Restricted" --project src/Portal.Web` y reinicia el portal. El valor predeterminado es `false`.
 
-El [informe de pruebas](../docker/VALIDATION.md) distingue la compilación en Windows del recorrido funcional ejecutado con Chromium sobre Docker. El arranque interactivo con F5 contra las bases Windows queda pendiente de validación.
+El [informe de pruebas](../docker/VALIDATION.md) distingue la compilación en Windows del recorrido funcional ejecutado con Chromium sobre Docker. La instalación de Windows se verificó con el perfil HTTPS en 7271 y el simulador en 7117.

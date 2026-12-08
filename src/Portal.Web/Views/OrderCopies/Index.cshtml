@@ -14,17 +14,10 @@
 }
 
 <div class="container-fluid py-4">
+    <partial name="_Hero" model='@(("Nuevo borrador", "Crear copia como borrador", $"Pedido original: #{preview.SourcePublicNumber}", "shopping-bag"))' />
+
     <div class="d-flex flex-wrap justify-content-between
                 align-items-center gap-3 mb-4">
-        <div>
-            <p class="section-kicker">NUEVO BORRADOR</p>
-            <h1 class="h3 mb-2">Crear copia como borrador</h1>
-
-            <p class="text-muted mb-0">
-                Pedido original:
-                #@preview.SourcePublicNumber
-            </p>
-        </div>
 
         <a asp-controller="Orders"
            asp-action="Details"

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Portal.Application.DTOs.Customers;
@@ -28,6 +28,8 @@ public class CustomerDirectoryPageDto
 
     public bool? IsActive { get; set; }
 
+    public int ActiveCount { get; set; }
+    public int MatchingCount { get; set; }
     public int TotalCount { get; set; }
 
     public int PageNumber { get; set; } = 1;

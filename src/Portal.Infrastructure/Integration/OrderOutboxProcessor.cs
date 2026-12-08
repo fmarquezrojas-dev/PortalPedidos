@@ -136,6 +136,7 @@ public sealed class OrderOutboxProcessor : IOrderOutboxProcessor
             cancellationToken);
 
         var message = await _db.OutboxMessages
+            .Where(item => item.DevelopmentScenario == null)
             .Where(item =>
                 (
                     (

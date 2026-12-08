@@ -13,7 +13,7 @@ using Portal.Web.Models.Integration;
 
 namespace Portal.Web.Controllers;
 
-[Authorize(Roles = AppRoles.Admin + "," + AppRoles.Operator)]
+[Authorize(Policy = Portal.Web.Security.AppPolicies.RecoverIntegrations)]
 [ResponseCache(
     NoStore = true,
     Location = ResponseCacheLocation.None)]

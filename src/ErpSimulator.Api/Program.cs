@@ -89,6 +89,8 @@ if (string.IsNullOrWhiteSpace(apiKey) ||
     apiKey.Contains('\n') ||
     apiKey == "PEGA_AQUI_LA_CLAVE_GENERADA" ||
     apiKey == "PEGA_TU_CLAVE_AQUI")
+
+
 {
     throw new InvalidOperationException(
         "Configura Simulator:ApiKey en los secretos de " +
@@ -183,4 +185,5 @@ simulatorApi.MapGet(
     "/orders/by-external-reference/{id:guid}",
     OrderEndpoints.GetByExternalReferenceAsync);
 
+LocalLauncher.ObserveInput(app.Lifetime);
 app.Run();

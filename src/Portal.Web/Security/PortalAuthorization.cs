@@ -12,6 +12,11 @@ public static class PortalAuthorization
     private static readonly Dictionary<string, string[]> PolicyRoles =
         new(StringComparer.Ordinal)
         {
+            [AppPolicies.CompanyResults] = [AppRoles.CommercialManagement, AppRoles.Admin],
+            [AppPolicies.ViewDirectory] = [AppRoles.Admin, AppRoles.Operator, AppRoles.Seller, AppRoles.SalesSupervisor],
+            [AppPolicies.ViewIntegrations] = [AppRoles.Admin, AppRoles.Operator, AppRoles.RecoveryOperator, AppRoles.IntegrationReader, AppRoles.OperationsReader],
+            [AppPolicies.ViewAllIntegrations] = [AppRoles.Admin, AppRoles.Operator, AppRoles.RecoveryOperator, AppRoles.IntegrationReader],
+            [AppPolicies.RecoverIntegrations] = AppRoles.RecoveryRoles.Split(','),
             // Administración.
             [AppPolicies.ManageUsers] = new[] { AppRoles.Admin },
             [AppPolicies.ViewUsers] =
@@ -30,6 +35,7 @@ public static class PortalAuthorization
             [AppPolicies.ViewOrders] =
     new[]
     {
+        AppRoles.AssignedOrderReader,
         AppRoles.Seller,
         AppRoles.SalesSupervisor,
         AppRoles.Operator,

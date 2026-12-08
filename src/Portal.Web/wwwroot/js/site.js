@@ -2,28 +2,53 @@
     "use strict";
     const sidebar = document.getElementById("portal-sidebar");
     const toggle = document.getElementById("sidebar-toggle");
-    const backdrop = document.querySelector(".sidebar-backdrop");
-    const workspace = document.querySelector(".portal-workspace");
-    const mobile = window.matchMedia("(max-width: 991.98px)");
+    const backdrop = document.querySelector(".scrim");
+    const workspace = document.querySelector(".shell");
+    const mobile = window.matchMedia("(max-width: 980px)");
     let lastFocus = null;
+
+    // La ficha vuelve mediante un GET normal. Solo se conserva la posición de la fila en esta pestaña.
+    const listPositionKey = "portal-list-position";
+    document.querySelector("main .register")?.addEventListener("click", event => {
+        const link = event.target.closest("tbody a[href]");
+        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey
+            || event.shiftKey || event.altKey || link.origin !== location.origin) return;
+        const returnUrl = new URL(link.href).searchParams.get("returnUrl");
+        if (!returnUrl) return;
+        const list = new URL(returnUrl, location.href);
+        if (list.origin !== location.origin || list.pathname !== location.pathname || list.search !== location.search) return;
+        try {
+            sessionStorage.setItem(listPositionKey, JSON.stringify({url: list.href, y: scrollY}));
+        } catch { /* El enlace también identifica la fila sin almacenamiento local. */ }
+    });
+    if (location.hash) {
+        window.addEventListener("pageshow", () => {
+            try {
+                const position = JSON.parse(sessionStorage.getItem(listPositionKey));
+                if (position?.url !== location.href) return;
+                sessionStorage.removeItem(listPositionKey);
+                window.scrollTo({top: position.y, behavior: "instant"});
+            } catch { /* El navegador conserva el destino del fragmento. */ }
+        }, {once: true});
+    }
 
     function setMenu(open, restoreFocus = true) {
         if (!sidebar || !toggle) return;
         open = open && mobile.matches;
         if (open) lastFocus = document.activeElement;
-        document.body.classList.toggle("sidebar-open", open);
+        document.body.classList.toggle("nav-open", open);
         toggle.setAttribute("aria-expanded", String(open));
         toggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
         if (backdrop) backdrop.hidden = !open;
         sidebar.inert = mobile.matches && !open;
         if (workspace) workspace.inert = open;
-        if (open) sidebar.querySelector(".sidebar-close")?.focus();
+        if (open) sidebar.querySelector(".rail-close")?.focus();
         else if (restoreFocus && lastFocus instanceof HTMLElement) lastFocus.focus();
     }
-    toggle?.addEventListener("click", () => setMenu(!document.body.classList.contains("sidebar-open")));
+    toggle?.addEventListener("click", () => setMenu(!document.body.classList.contains("nav-open")));
     document.querySelectorAll("[data-sidebar-close]").forEach(button => button.addEventListener("click", () => setMenu(false)));
     document.addEventListener("keydown", event => {
-        if (!document.body.classList.contains("sidebar-open")) return;
+        if (!document.body.classList.contains("nav-open")) return;
         if (event.key === "Escape") { event.preventDefault(); setMenu(false); }
         if (event.key !== "Tab") return;
         const focusable = [...sidebar.querySelectorAll("a[href],button:not([disabled])")].filter(node => node.getClientRects().length);
@@ -84,9 +109,10 @@
             element.removeAttribute("tabindex"); element.removeAttribute("role"); element.removeAttribute("aria-label");
         }
     }
-    const tables = document.querySelectorAll(".table-responsive");
+    const tables = document.querySelectorAll(".table-responsive, .tablebox");
     if ("ResizeObserver" in window) {
         const observer = new ResizeObserver(entries => entries.forEach(entry => markScrollable(entry.target)));
-        tables.forEach(table => { markScrollable(table); observer.observe(table); });
+        // El observador también mide cada tabla al registrarla, después de calcular el diseño.
+        tables.forEach(table => observer.observe(table));
     } else tables.forEach(markScrollable);
 })();

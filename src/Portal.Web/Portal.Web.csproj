@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Compile Include="../Shared/DockerDemo.cs" Link="Hosting/DockerDemo.cs" />
+    <Compile Include="../Shared/LocalLauncher.cs" Link="Hosting/LocalLauncher.cs" />
     <ProjectReference Include="..\Portal.Application\Portal.Application.csproj" />
     <ProjectReference Include="..\Portal.Infrastructure\Portal.Infrastructure.csproj" />
   </ItemGroup>

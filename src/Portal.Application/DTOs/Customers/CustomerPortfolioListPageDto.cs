@@ -8,6 +8,8 @@ public sealed class CustomerPortfolioListPageDto
     public CustomerPortfolioListFilterDto Filters { get; set; } = new();
 
     public int TotalCount { get; set; }
+    public int ActiveCustomers { get; set; }
+    public int UnassignedCustomers { get; set; }
 
     public int PageNumber { get; set; } = 1;
 
