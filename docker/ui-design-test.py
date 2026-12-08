@@ -14,7 +14,7 @@ from capture_browser import chromium, login
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DESIGN = ROOT / "docs diseño nuevo" / "portalpedidos-ui" / "index.html"
+DESIGN = ROOT / "docs" / "portalpedidos-ui" / "index.html"
 TYPE = [".hero h1", ".hero p", ".list-heading h2", ".cell-main strong", ".secondary-line"]
 BLOCKS = [".hero", ".stats", ".register", ".tablebox"]
 

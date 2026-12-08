@@ -1,6 +1,6 @@
 # Diseño de PortalPedidos
 
-La aplicación MVC sirve DM Sans y el repertorio Lucide desde `Portal.Web/wwwroot`. Los colores, la tipografía, las superficies, los paneles y los puntos de corte están en `wwwroot/css/portal.css`. `wwwroot/css/site.css` integra los formularios Razor y los controles Bootstrap con el mismo tema. Las vistas de `Views/Shared` reúnen la navegación, la cabecera de módulo, los indicadores, la búsqueda, la paginación y el panel lateral. [Prototipo aprobado](../docs%20dise%C3%B1o%20nuevo/portalpedidos-ui/index.html)
+La aplicación MVC sirve DM Sans y el repertorio Lucide desde `Portal.Web/wwwroot`. Los colores, la tipografía, las superficies, los paneles y los puntos de corte están en `wwwroot/css/portal.css`. `wwwroot/css/site.css` integra los formularios Razor y los controles Bootstrap con el mismo tema. Las vistas de `Views/Shared` reúnen la navegación, la cabecera de módulo, los indicadores, la búsqueda, la paginación y el panel lateral. [Prototipo aprobado](portalpedidos-ui/index.html)
 
 | Ruta | Adaptación a los datos y acciones del portal |
 | --- | --- |

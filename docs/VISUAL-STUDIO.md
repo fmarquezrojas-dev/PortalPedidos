@@ -132,7 +132,7 @@ Las credenciales de las cuentas nuevas se guardan cifradas para el usuario de Wi
 
 El SQL de Docker tiene su propio volumen `portalpedidos-demo_sql-data` y su puerto TCP es interno. Los códigos `REV-CENTRO`, `REV-COSTA`, `REV-ORIENTE`, `REV-SIERRA` y `REV-SUR` proceden del lote `REV-COM-1`. El script hizo el alta mediante el formulario de Equipos e incorporó dos vendedores por equipo. La auditoría registra cinco altas y diez incorporaciones. Para consultar el lote, abre **PortalPedidos - Docker**. [Preparación del lote](../docker/revision-comercial.py)
 
-Los códigos `EQ-01`, `EQ-02` y `EQ-03` pertenecen a la muestra HTML de Lima, Sur y Norte. La migración de equipos creó las tablas. Las copias aisladas de prueba también tienen un juego propio con `supervisor1` y `supervisor2`. [Prototipo](../docs%20dise%C3%B1o%20nuevo/portalpedidos-ui/index.html) · [Migración](../src/Portal.Infrastructure/Persistence/Migrations/20261005191425_AddSalesTeams.cs) · [Datos de prueba de cartera](../docker/portfolio-fixture.sql)
+Los códigos `EQ-01`, `EQ-02` y `EQ-03` pertenecen a la muestra HTML de Lima, Sur y Norte. La migración de equipos creó las tablas. Las copias aisladas de prueba también tienen un juego propio con `supervisor1` y `supervisor2`. [Prototipo](portalpedidos-ui/index.html) · [Migración](../src/Portal.Infrastructure/Persistence/Migrations/20261005191425_AddSalesTeams.cs) · [Datos de prueba de cartera](../docker/portfolio-fixture.sql)
 
 ### Pausa del depurador al cargar Clientes
 

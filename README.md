@@ -1,103 +1,165 @@
 # PortalPedidos
 
-Vendedores, supervisores y operadores usan PortalPedidos para saber quién atiende a cada cliente y si su pedido llegó al ERP, incluso cuando se interrumpe la conexión. El vendedor prepara un borrador con productos del catálogo. Al confirmar el envío, el portal marca el pedido como pendiente y guarda su mensaje de salida (Outbox) en la misma transacción. El **ERP simulado** recibe el pedido, reserva existencias si lo acepta o registra el motivo del rechazo. El vendedor ve el resultado en el detalle, el supervisor consulta los pedidos de su equipo y el operador atiende los envíos pendientes.
+**Del borrador del vendedor a la confirmación del ERP.** PortalPedidos es una aplicación web de gestión comercial en .NET 10. Permite preparar pedidos, distribuir una cartera de clientes entre vendedores y seguir cada envío hasta conocer su resultado. El repositorio incluye un **simulador ERP** con catálogo, precios, existencias y recibos para que puedas probar el recorrido completo en tu equipo.
 
-**Pedido #1004 · PEN 86,42 (prueba de noviembre).** El simulador aceptó siete unidades de TP0400 y la respuesta se perdió antes de llegar al portal. Mientras el operador veía **Resultado ERP por confirmar**, el portal consultó la referencia original. El pedido terminó **Confirmado**, con un solo recibo y siete unidades reservadas. [Seguir el pedido #1004](docker/VALIDATION.md#respuesta-perdida-después-de-la-aceptación) · [Ver qué ocurre cuando vence una suplencia](docker/VALIDATION.md#cartera-comercial-y-suplencias)
+[Probar con Docker](#probar-con-docker-desktop) · [Abrir en Windows](#ejecutar-en-windows-con-sql-server) · [Ver los 11 módulos](#los-once-módulos) · [Leer el manual en PDF](docs/Manual-PortalPedidos.pdf) · [Explorar los archivos](#archivos-del-repositorio)
 
-## Instalación
+![Pantalla de Roles y permisos de la aplicación en Windows, con navegación lateral y directorio de roles](docs/IMAGES/roles-windows.png)
 
-Para evaluar la entrega antes de su fusión, clona el repositorio y ejecuta `git switch entrega/captura-atencion-cartera`. El PR identifica el commit y sus controles. [PR de publicación](https://github.com/fmarquezrojas-dev/PortalPedidos/pull/1)
+*Captura de la aplicación a 1440 × 900.* [Ver la misma sección en móvil y tema oscuro](docs/IMAGES/roles-movil-oscuro.png)
 
-Desde la raíz del repositorio, elige el lanzador de la instalación que quieres abrir.
+## Qué ocurre con un pedido
 
-| Instalación | Comando de PowerShell | Acceso | Datos |
-| --- | --- | --- | --- |
-| Windows con .NET y SQL Server, después de preparar esquema y cuentas | `.\IniciarPortal.cmd` | `https://localhost:7271/Account/Login` | `PortalDb` y `ErpSimulatorDb` en SQL Server de Windows. El simulador atiende en 7117. |
-| Docker Desktop con contenedores Linux | `.\AbrirPortalDocker.cmd` | `https://localhost:8271/Account/Login` por defecto | `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo` en el volumen de Compose. |
+1. **Cliente y borrador.** El vendedor busca por nombre o código, selecciona un cliente y añade productos y cantidades. El catálogo se consulta en páginas de 20 coincidencias. Puede guardar el borrador, volver a editarlo o cancelarlo.
+2. **Revisión y envío.** El portal comprueba la cartera, las líneas, los precios y las existencias conocidas. Al confirmar, guarda en la misma transacción el cambio a **Pendiente de integración** y el mensaje que debe entregar al ERP.
+3. **Decisión del ERP.** El simulador comprueba el pedido con su propio inventario. Si lo acepta, registra el recibo y la reserva de existencias. El detalle del portal muestra **Confirmado** y la referencia ERP. Si lo rechaza, el vendedor puede consultar el motivo y preparar otro borrador a partir del pedido.
+4. **Respuesta incierta.** Si se corta la comunicación, el operador puede abrir el intento y consultar la próxima comprobación. El portal vuelve a preguntar por la referencia original antes de decidir si corresponde reenviar. Así, un vendedor puede volver al mismo pedido y averiguar qué ocurrió.
 
-Cada instalación guarda sus cuentas, contraseñas, equipos y pedidos. En Windows eliges las contraseñas de las cuentas iniciales al ejecutar la semilla. En Docker, el inicializador genera la contraseña en `.docker-local/seed-password`. Una instalación nueva puede mostrar cero equipos. El administrador ve el directorio completo en **Equipos → Todos** con la búsqueda vacía. [Preparar Windows y Visual Studio](docs/VISUAL-STUDIO.md) · [Preparar Docker](docker/README.md)
+En la prueba del **pedido #1005** se perdió la respuesta después de que el ERP aceptara siete unidades. La consulta posterior recuperó la aceptación. Al comparar las bases antes y después, se encontró **un pedido, un mensaje de salida, un recibo y siete unidades reservadas**. [Ver el registro de la prueba](docs/evidencia/2026-12-08/capture-lost-response.json)
 
-En Windows con Docker Desktop en modo Linux x64, haz doble clic en **AbrirPortalDocker.cmd** cada día. El archivo inicia Docker Desktop si hace falta y abre el acceso en el puerto de esta copia. En una instalación nueva te pide confirmación para ejecutar `docker\Initialize-Demo.ps1`. También puedes crear un acceso directo a ese archivo y llamarlo **Abrir PortalPedidos**.
+## Probar con Docker Desktop
 
-El inicializador construye las aplicaciones .NET 10, prepara SQL Server Developer, aplica las migraciones y carga el catálogo y tres cuentas de demostración. Con los tres servicios saludables, configura la confianza del navegador en el certificado público de esa instalación y abre `https://localhost:8271/Account/Login`. [Certificado y navegador](docker/README.md#certificados-y-navegador) · [Instalación con SQL Server y Visual Studio](docs/VISUAL-STUDIO.md)
+Esta opción instala el portal, el simulador y SQL Server Developer en contenedores. En Windows necesitas Git, Docker Desktop con **contenedores Linux x64**, Compose y acceso a los registros de imágenes. El puerto local predeterminado es el **8271**.
 
-**Recorrido en una instalación recién preparada**
+```powershell
+git clone https://github.com/fmarquezrojas-dev/PortalPedidos.git
+Set-Location .\PortalPedidos
+.\AbrirPortalDocker.cmd
+```
 
-1. Entra como `vendedor@portal.test` y abre **Nuevo pedido**. Busca y selecciona `C001` (Ferretería Central) y `P001` (Cemento Portland 42.5 kg). Con una unidad, **Guardar borrador** abre el detalle con el importe **PEN 32.00**.
-2. Anota el número de pedido. Pulsa **Revisar y enviar**, marca la casilla de confirmación y pulsa **Confirmar envío**. Actualiza el detalle hasta ver **Confirmado**. En **Historial de estados** puedes seguir el paso de **Borrador** a **Pendiente de integración** y el resultado del ERP.
-3. Cierra la sesión del vendedor, entra como `operador@portal.test` y abre **Integraciones**. **Atención operativa** muestra las operaciones abiertas. Para localizar un pedido ya confirmado por su número, abre **Monitor completo e historial** y consulta sus intentos.
+1. En la primera ejecución, confirma con **S** la preparación. El inicializador construye las aplicaciones, genera las credenciales y los certificados de esta copia, aplica las migraciones y carga el catálogo y las cuentas de muestra.
+2. Cuando los servicios estén listos, abre `https://localhost:8271/Account/Login`. Para que Windows reconozca el certificado de esa instalación, sigue el paso de confianza de la guía. [Certificados y navegador](docker/README.md#certificados-y-navegador)
+3. Entra con `vendedor@portal.test` para crear pedidos, `operador@portal.test` para seguir los envíos o `admin@portal.test` para administrar. La contraseña **inicial** de Docker se genera en tu copia y se guarda en `.docker-local/seed-password`.
+4. En usos posteriores, haz doble clic en **AbrirPortalDocker.cmd**. El lanzador inicia Docker Desktop si hace falta y abre el navegador. Para ver el estado de los contenedores, ejecuta `docker compose ps` desde esta carpeta. Para detener la demo conservando sus volúmenes, usa `docker compose stop`.
 
-## Funcionalidades
+| Servicio de Compose | Qué hace |
+| --- | --- |
+| `portal` | Sirve la aplicación web y publica el acceso HTTPS local. |
+| `erp` | Atiende las consultas de catálogo y recibe pedidos en la red interna de Compose. |
+| `sql` | Conserva las bases `PortalPedidosDockerDemo` y `ErpSimulatorDockerDemo` en un volumen. |
+| `setup` | Prepara certificados y secretos durante la inicialización. Su trabajo es temporal. |
 
-### Cargos, acceso y cese
+Las cuentas y el catálogo se crean en una instalación nueva. Los equipos y pedidos que aparecen en las capturas corresponden a datos de demostración cargados después. La guía explica cómo reproducirlos, abrir otra copia en un puerto distinto y diagnosticar el arranque. [Guía completa de Docker](docker/README.md)
 
-**Roles y permisos → Cargos y áreas** permite consultar los trece cargos del catálogo. En **Usuarios → Administrar usuario** aparecen el área, los cargos vigentes, los equipos y los roles efectivos. Cambiar el cargo conserva los permisos de Identity. **Finalizar asignación** cierra el cargo elegido. **Registrar cese** retira el acceso, cierra las relaciones comerciales y revoca la sesión en la siguiente petición. Los pedidos y el historial siguen disponibles para las cuentas autorizadas. [Perfil e historial laboral](docs/DISENO-PORTAL.md#perfil-profesional-en-usuarios)
+### Primer pedido de demostración
 
-### Captura de pedidos
+Entra como vendedor y abre **Nuevo pedido**. Con el catálogo inicial, busca **C001 · Ferretería Central** y añade una unidad de **P001 · Cemento Portland 42.5 kg**. Al guardar, el borrador muestra **PEN 32.00**. Anota su número, elige **Revisar y enviar**, marca la confirmación y pulsa **Confirmar envío**. Recarga el detalle para ver el resultado, la referencia ERP y el historial. Luego entra como operador y busca el número en **Integraciones → Monitor completo e historial**. Los envíos que aún necesitan seguimiento aparecen en **Atención operativa**.
 
-El formulario busca por código o nombre y muestra 20 coincidencias por página. «Ver más coincidencias» recupera la página siguiente del servidor. Al editar un borrador, recupera los productos y las cantidades guardados. Antes de encolar el envío, el servidor comprueba cliente, líneas, precios y existencias del catálogo sincronizado. El simulador decide la disponibilidad definitiva. El vendedor también puede cancelar un borrador o preparar uno nuevo a partir de un pedido rechazado.
+## Ejecutar en Windows con SQL Server
 
-### Atención operativa
+Puedes trabajar con el portal y el simulador como procesos .NET locales y mantener Docker Desktop cerrado. Necesitas el **SDK de .NET 10**, SQL Server para Windows y, si vas a depurar con F5, **Visual Studio 2026** con la carga de trabajo de ASP.NET.
 
-En `/Integration/Attention`, operadores y administradores distinguen incidencias que requieren revisión, resultados por confirmar, plazos vencidos, demoras y envíos normales. Pueden filtrar por número, leer el último intento y consultar la próxima acción. Cuando se pierde la respuesta, el portal consulta primero la referencia original. Si el ERP ya guardó un recibo, recupera ese resultado. Si la consulta devuelve que el pedido no existe, puede volver a enviarlo. Las recuperaciones manuales autorizadas registran el motivo. [Prioridades y acciones del operador](docker/README.md#atención-operativa)
+1. Sigue la guía para configurar las conexiones y la clave compartida, aplicar las migraciones y crear las cuentas iniciales. En Windows eliges la contraseña de cada cuenta nueva al ejecutar la semilla. [Preparar Windows y cargar los datos](docs/VISUAL-STUDIO.md)
+2. Para uso diario, haz doble clic en **IniciarPortal.cmd**. Para depurar, abre **PortalPedidos.slnx**, selecciona el perfil **Portal completo** y pulsa **F5**. Ese perfil inicia tanto el portal como el ERP.
+3. Abre `https://localhost:7271/Account/Login`. Puedes comprobar la disponibilidad en `https://localhost:7271/health/ready` para el portal y `https://localhost:7117/health/ready` para el simulador.
 
-### Cartera comercial y suplencias
+**Por qué puedes ver equipos distintos en 7271 y 8271.** Windows usa `PortalDb` y `ErpSimulatorDb` en su servidor SQL. Docker usa otras dos bases dentro de Compose. Cada instalación conserva sus cuentas, equipos y pedidos, aunque uses el mismo correo en ambas. Dentro de una instalación, el rol y las asignaciones del usuario también determinan qué equipos ve. [Cargar y consultar los equipos de demostración en Windows](docs/VISUAL-STUDIO.md#dónde-consultar-los-equipos-existentes)
 
-**Mi cartera** reúne los clientes del vendedor como titular o suplente vigente. **Cartera del equipo** permite al supervisor consultar los clientes de sus equipos y localizar suplencias próximas a vencer. En **Cartera comercial**, el administrador concede o revoca con motivo la cobertura de un cliente a otro vendedor activo del mismo equipo. Las fechas incluyen el primer y el último día completos, en horario de Lima.
+## Los once módulos
 
-La **cartera abierta** es el modo predeterminado. El vendedor puede preparar pedidos para cualquier cliente activo. Con `CustomerPortfolio:Restricted=true`, necesita titularidad o suplencia vigente. Si pierde la cobertura antes de confirmar, el servidor conserva las líneas del borrador y deniega el envío antes de crear el mensaje Outbox. Si la suplencia vence cuando el pedido ya está en cola, el portal continúa el envío o la consulta y conserva el titular de origen registrado en el borrador. [Comprobar una revocación con dos sesiones](docs/VISUAL-STUDIO.md#comprobar-una-suplencia)
+El menú presenta las opciones que puede utilizar la cuenta conectada. Estas son las rutas de la aplicación y lo que se puede hacer en cada una.
 
-El directorio de clientes, el catálogo, la gestión de usuarios y equipos, y la auditoría completan el recorrido. El **Asistente de búsqueda** interpreta expresiones como «pedidos rechazados de este mes» mediante reglas y expresiones regulares. Prepara filtros que el usuario puede abrir con los permisos de su cuenta. [Implementación de la búsqueda](src/Portal.Infrastructure/Services/Search/LocalSearchAssistant.cs)
+| Módulo | Ruta | Para qué sirve |
+| --- | --- | --- |
+| Resumen | `/Dashboard` | Consultar la distribución de pedidos y los indicadores disponibles para la cuenta. |
+| Asistente de búsqueda | `/SearchAssistant` | Escribir «pedidos rechazados de este mes» y abrir el listado con los filtros preparados por el intérprete local. |
+| Pedidos | `/Orders` | Capturar, editar y enviar borradores, consultar los cinco estados, imprimir el detalle y exportar a CSV el listado filtrado. |
+| Clientes | `/Customers` | Buscar por código o nombre, consultar la ficha y comprobar si el cliente está habilitado para pedidos. |
+| Catálogo | `/Catalog` | Consultar productos activos, unidad, precio y existencias sincronizadas del almacén 01. |
+| Cartera comercial | `/CustomerPortfolio`, `/MyPortfolio`, `/TeamPortfolio` | Asignar responsables, gestionar suplencias y consultar la cartera propia o del equipo según el rol. |
+| Equipos | `/Teams` | Consultar actividad, miembros y supervisor. Administración puede crear equipos y gestionar sus integrantes. |
+| Integraciones | `/Integration/Attention`, `/Integration` | Priorizar envíos abiertos, leer intentos y consultar el historial por pedido. Las recuperaciones manuales autorizadas registran su motivo. |
+| Auditoría | `/Audit` | Seguir una operación por correo, código o referencia y acotar por fecha de Perú, módulo, responsable y acción. |
+| Usuarios | `/Users` | Administrar cuentas y accesos, consultar cargos y equipos, finalizar una asignación laboral o registrar un cese. |
+| Roles y permisos | `/Roles` | Consultar las responsabilidades y los accesos de cada rol, las cuentas asignadas y la matriz de trece cargos y áreas. |
 
-Auditoría mantiene la búsqueda a la vista. Abre **Filtros** para combinar fechas de Perú, módulo, responsable, acción y referencia de seguimiento. Al cerrar el detalle con Escape vuelves al mismo evento. [Diseño compartido, diferencias por módulo y pruebas visuales](docs/DISENO-PORTAL.md)
+### Equipos, cartera y acceso
+
+Un **equipo** reúne a un supervisor y sus vendedores. La **cartera** vincula a un cliente con la persona que lo atiende. Una **suplencia** permite que otro vendedor activo del mismo equipo cubra a ese cliente durante un período. El primer y el último día cuentan completos en horario de Lima.
+
+La cartera es **abierta** por defecto. Si la instalación activa `CustomerPortfolio:Restricted=true`, el vendedor necesita titularidad o suplencia vigente para enviar. Si la cobertura termina antes de confirmar, conserva el borrador y sus líneas. Si termina después de poner el pedido en cola, el envío sigue su curso y conserva el titular registrado. [Prueba de revocación y vencimiento](docs/evidencia/2026-12-08/capture-portfolio.json)
+
+El **cargo profesional** describe la función de una persona, por ejemplo, ejecutivo de cuentas o arquitecto de soluciones. Los **roles de Identity** determinan sus permisos efectivos. Finalizar uno de varios cargos conserva los demás. Registrar un cese cierra las relaciones comerciales, retira los accesos y revoca la sesión en su siguiente petición. Los pedidos y la auditoría conservan el historial. [Perfil profesional y cese](docs/DISENO-PORTAL.md#perfil-profesional-en-usuarios)
+
+### Qué ve el vendedor y qué ve el operador
+
+El vendedor sigue cinco estados de negocio en **Pedidos**. Un pedido empieza como **Borrador**, puede quedar **Cancelado** antes del envío y pasa a **Pendiente de integración** cuando se encola. La decisión del ERP lo deja **Confirmado** o **Rechazado**.
+
+El operador ve la misma operación desde la bandeja de trabajo. Las cinco categorías son **Requiere revisión**, **Resultado ERP por confirmar**, **Procesamiento con plazo vencido**, **Pendiente con demora** y **Seguimiento normal**. Desde cada una puede abrir el intento y consultar la próxima acción. Los envíos resueltos siguen disponibles en el monitor histórico. [Prioridades, plazos y acciones](docker/README.md#atención-operativa)
+
+## Diseño de la interfaz
+
+El rediseño reúne navegación adaptable, tipografía **DM Sans**, iconos Lucide, temas claro y oscuro y estados identificados con texto y color. En el directorio de Clientes puedes buscar, abrir la ficha y volver a la misma fila. En Auditoría puedes ajustar los filtros, abrir el detalle con el teclado y cerrarlo con Escape. En una pantalla estrecha se da prioridad al registro, su estado y el acceso al detalle.
+
+Para explorar el diseño sin instalar la aplicación, clona o descarga el repositorio y abre **docs/portalpedidos-ui/index.html** en tu navegador. El prototipo incluye once módulos con datos de muestra; la aplicación MVC obtiene los suyos de SQL Server. La guía de implementación documenta cómo se adaptó cada pantalla a sus datos y permisos. [Prototipo y ocho capturas](docs/portalpedidos-ui/LEEME.md) · [Diseño aplicado en el portal](docs/DISENO-PORTAL.md)
 
 ## Arquitectura
 
-La solución utiliza ASP.NET Core MVC y Razor, Identity, Entity Framework Core y SQL Server. El portal y el simulador tienen bases independientes. La comunicación entre ambos utiliza HTTPS, una clave API y referencias estables para reconocer un pedido repetido.
+PortalPedidos utiliza **ASP.NET Core MVC y Razor, C#, ASP.NET Core Identity, Entity Framework Core y SQL Server**. El portal y el simulador se comunican por HTTPS con una clave de API. Cada aplicación es responsable de su base de datos.
 
-| Proyecto | Responsabilidad |
-|---|---|
-| [Portal.Web](src/Portal.Web/) | Interfaz MVC, autorización y trabajadores de sincronización y envío. |
-| [Portal.Application](src/Portal.Application/) | Contratos de aplicación y datos que intercambian las capas. |
-| [Portal.Domain](src/Portal.Domain/Portal.Domain/) | Entidades y estados del pedido y de la integración. |
-| [Portal.Infrastructure](src/Portal.Infrastructure/) | Consultas y persistencia, reglas de cartera, seguimiento Outbox y cliente del ERP. |
-| [ErpSimulator.Api](src/ErpSimulator.Api/) | Catálogo, existencias, reservas y recibos del simulador. |
+| Proyecto de la solución | Responsabilidad |
+| --- | --- |
+| [Portal.Web](src/Portal.Web/) | Vistas Razor, controladores, autorización y servicios en segundo plano para sincronizar y enviar. |
+| [Portal.Application](src/Portal.Application/) | Contratos y datos que intercambian la interfaz y los servicios de aplicación. |
+| [Portal.Domain](src/Portal.Domain/Portal.Domain/) | Entidades, estados de pedidos y reglas del dominio. |
+| [Portal.Infrastructure](src/Portal.Infrastructure/) | Consultas y persistencia con EF Core, cartera, cliente ERP y procesamiento de mensajes de salida. |
+| [ErpSimulator.Api](src/ErpSimulator.Api/) | API independiente de catálogo, disponibilidad, recepción de pedidos, reservas y consulta de recibos. |
 
-El servicio de borradores comprueba la cobertura dentro de la transacción que pone el pedido en cola. El procesador Outbox coordina los envíos y las consultas por referencia. Al aceptar un pedido, el simulador guarda el recibo y la reserva de existencias en una sola transacción. [Servicio de borradores](src/Portal.Infrastructure/Services/Orders/OrderDraftService.cs) · [Procesador Outbox](src/Portal.Infrastructure/Integration/OrderOutboxProcessor.cs) · [Servicio de pedidos del ERP](src/ErpSimulator.Api/Services/Orders/ErpOrderService.cs)
+El patrón **Outbox** permite guardar el pedido y su mensaje como una sola operación en el portal. Un trabajador entrega ese mensaje usando una referencia estable. Por su parte, el simulador registra el recibo y la reserva en una transacción. Esa separación permite recuperar el resultado de un envío interrumpido y evita reservar dos veces las mismas unidades. [Servicio de borradores](src/Portal.Infrastructure/Services/Orders/OrderDraftService.cs) · [Procesador Outbox](src/Portal.Infrastructure/Integration/OrderOutboxProcessor.cs) · [Recepción en el ERP](src/ErpSimulator.Api/Services/Orders/ErpOrderService.cs)
 
-## Evidencia
+## Pruebas y resultados
 
-El 8 de diciembre se comprobó la instalación nueva, la actualización desde el esquema de `master` y el historial de cargos anteriores. En Windows, el administrador vio cinco equipos y un vendedor de Sur vio uno. Al abandonar Clientes, Kestrel registró 499 para la petición abandonada. La siguiente devolvió 200 y mostró C001–C010. La prueba de baja efectiva se hizo con cuentas sintéticas en una instalación aislada. [Resultados por entorno y por categoría ERP](docker/VALIDATION.md#cierre-del-8-de-diciembre-de-2026) · [Manual en PDF](docs/Manual-PortalPedidos.pdf) · [Manual editable en Word](docs/Manual-PortalPedidos.docx)
+La validación del **8 de diciembre de 2026** registra el entorno y la evidencia de cada recorrido. Los números de pedido y las cantidades que aparecen en los informes pertenecen a sus respectivas instalaciones de prueba.
 
-![Roles y permisos en el portal Windows de demostración a 1440 × 900](docs/IMAGES/roles-windows.png)
+| Entorno | Resultado registrado |
+| --- | --- |
+| Docker y SQL Server aislados | Pasaron ocho grupos HTTP y las pruebas de captura, concurrencia, atención y cartera. Un segundo editor recibió HTTP 409 al guardar un borrador ya modificado. La recuperación del pedido #1005 dejó un único recibo. |
+| Instalación y actualización | Una instalación nueva aplicó nueve migraciones del portal y dos del ERP. Al actualizar la base anterior coincidieron las huellas de 510 clientes, 23 asignaciones, tres membresías, un pedido y su línea. |
+| Windows y Visual Studio | Los cinco proyectos compilaron en Release con cero errores y cuatro advertencias CS8602 documentadas. Se registraron dos ciclos con F5 y una prueba de navegación de 28 vueltas y 561 acciones. |
+| Interfaz y teclado | Se comprobaron once rutas a 1440 × 900 y 390 × 844 en ambos temas. Las 44 combinaciones admitieron foco de teclado y se registraron 24 aperturas de detalle con Enter. |
+| GitHub Actions | El flujo de captura compila en Release y ejecuta sobre Compose la comparación con el esquema anterior, la atención operativa y la cartera. Cada ejecución publica sus informes JSON como artefactos. |
 
-[Ver «Administrador» en móvil y tema oscuro](docs/IMAGES/roles-movil-oscuro.png)
+[Resultados y condiciones de reproducción](docker/VALIDATION.md) · [Pruebas de captura paso a paso](docker/README.md#pruebas-de-captura-de-pedidos) · [Historial de CI](https://github.com/fmarquezrojas-dev/PortalPedidos/actions/workflows/capture.yml)
 
-| Escenario reproducido en Docker | Resultado |
-|---|---|
-| Dos usuarios editan el mismo borrador en Chromium | La segunda escritura recibe HTTP 409 y la recarga recupera los valores guardados. |
-| El ERP está detenido al enviar | El pedido permanece en cola. Al volver el ERP, la consulta y el reintento producen un único recibo. |
-| Dos administradores registran suplencias superpuestas | Se guarda una suplencia y la otra solicitud recibe HTTP 409. |
-| Revocación o vencimiento antes del envío | En cada caso SQL conserva dos líneas y registra cero mensajes Outbox para el borrador. |
-| Vencimiento después de encolar | El ERP confirma el pedido ya encolado con un recibo y una reserva de dos unidades. |
+## Archivos del repositorio
 
-El informe incluye los identificadores del simulador, los resultados observados en Chromium y las comprobaciones en SQL. La solución se compiló en Windows. Para cargar los cinco equipos, la matriz de cargos y los ejemplos de Atención operativa en la instalación de Windows, usa la [carga local de desarrollo](docs/VISUAL-STUDIO.md#dónde-consultar-los-equipos-existentes). [Informe de validación](docker/VALIDATION.md) · [Reproducir las pruebas](docker/README.md#pruebas-de-captura-de-pedidos)
+Este mapa incluye todas las entradas de la raíz. Los enlaces de carpeta abren su contenido completo en GitHub. En un clon puedes ejecutar `git ls-files` para enumerar cada archivo versionado.
 
-<details>
-<summary>Capturas del portal y de un pedido confirmado</summary>
+| Carpeta de la raíz | Qué encontrarás |
+| --- | --- |
+| [docs/](docs/) | Manuales, rediseño aprobado, guías de Windows e interfaz, capturas y evidencias. El desglose está debajo. |
+| [src/](src/) | Los cinco proyectos de la solución descritos en Arquitectura y [Shared](src/Shared/), que contiene código compartido de arranque y demostración. |
+| [docker/](docker/) | Instalación, contenedores, configuración SQL, datos de prueba, pruebas HTTP y de navegador, utilidades y resultados documentados. |
+| [scripts/](scripts/) | [Iniciar los servicios locales](scripts/Iniciar-ServiciosLocales.ps1) y [cargar la demostración local](scripts/Cargar-DemoLocal.ps1). |
+| [.github/](.github/) | [Workflow de compilación y pruebas](.github/workflows/capture.yml) para GitHub Actions. |
+| [ClassLibrary1/](ClassLibrary1/) | Biblioteca con solución propia, independiente de los cinco proyectos de PortalPedidos. |
 
-Las capturas de la galería corresponden a una demostración anterior. El detalle del pedido **#1008** muestra el resultado y su referencia en el ERP simulado.
+| Archivo de la raíz | Para qué sirve |
+| --- | --- |
+| [README.md](README.md) | Presentación del proyecto, instalación y mapa del repositorio. |
+| [PortalPedidos.slnx](PortalPedidos.slnx) | Solución principal para abrir en Visual Studio o compilar con el SDK de .NET. |
+| [PortalPedidos.slnLaunch](PortalPedidos.slnLaunch) | Perfil compartido de Visual Studio para iniciar juntos el portal y el simulador. |
+| [AbrirPortalDocker.cmd](AbrirPortalDocker.cmd) | Lanzador de Windows para preparar o abrir la instalación Docker. |
+| [IniciarPortal.cmd](IniciarPortal.cmd) | Lanzador para ejecutar los servicios .NET con el SQL Server de Windows. |
+| [compose.yaml](compose.yaml) | Servicios, red, volúmenes y puerto de la demostración en contenedores. |
+| [.env.example](.env.example) | Plantilla para configurar el nombre del proyecto Compose y el puerto HTTPS de una copia. |
+| [.dockerignore](.dockerignore) | Exclusiones del contexto de construcción de las imágenes. |
+| [.gitattributes](.gitattributes) | Reglas de Git para el tratamiento de archivos y finales de línea. |
+| [.gitignore](.gitignore) | Exclusiones de archivos locales, secretos y resultados generados. |
 
-![Detalle del pedido 1008 confirmado](docs/IMAGES/Pedido%20detalle.png)
+**Dentro de docs/**
 
-![Referencia ERP e historial del pedido 1008](docs/IMAGES/Referencia%20ERP%20Pedido.png)
+| Recurso | Contenido |
+| --- | --- |
+| [Manual en PDF](docs/Manual-PortalPedidos.pdf) · [Original editable en Word](docs/Manual-PortalPedidos.docx) | Dos formatos de la misma edición del manual. |
+| [DISENO-PORTAL.md](docs/DISENO-PORTAL.md) · [VISUAL-STUDIO.md](docs/VISUAL-STUDIO.md) | Decisiones de interfaz por módulo, preparación de Windows, arranque con F5 y diagnóstico. |
+| [portalpedidos-ui/](docs/portalpedidos-ui/) | Rediseño aprobado. Incluye [HTML interactivo](docs/portalpedidos-ui/index.html), [guía de referencia](docs/portalpedidos-ui/LEEME.md), [pautas de implementación](docs/portalpedidos-ui/IMPLEMENTAR.md) y [ocho capturas de referencia](docs/portalpedidos-ui/capturas/). |
+| [portalpedidos-ui/estilos/](docs/portalpedidos-ui/estilos/) | [CSS de referencia](docs/portalpedidos-ui/estilos/referencia.css), [fuente DM Sans](docs/portalpedidos-ui/estilos/dm-sans.woff2), [iconos Lucide](docs/portalpedidos-ui/estilos/iconos.svg) y [licencias](docs/portalpedidos-ui/estilos/licencias/). |
+| [IMAGES/](docs/IMAGES/) | Capturas de la aplicación, incluidas las de Roles en Windows y móvil y las del seguimiento de un pedido. |
+| [evidencia/](docs/evidencia/) | Informes de las pruebas del [8 de diciembre](docs/evidencia/2026-12-08/) y de la [validación histórica de noviembre](docs/evidencia/2026-11-25/). |
 
-[Galería completa](docs/IMAGES/)
-
-</details>
+**Dentro de docker/** encontrarás la [guía de instalación](docker/README.md), el [informe de validación](docker/VALIDATION.md), el [inicializador](docker/Initialize-Demo.ps1), el [arranque al entrar en Windows](docker/Inicio-Windows.ps1) y el [ejecutor de pruebas](docker/Test-Capture.ps1). Las pruebas de [diseño](docker/ui-design-test.py), [atención operativa](docker/operational_test.py) y [cartera](docker/portfolio_test.py) acompañan a las utilidades de [vigencia de suplencias](docker/PortfolioClockCheck/) y [revisión comercial](docker/RevisionComercial/).
 
 ## Autor
 
-**Fabrizio Antonio Marquez Rojas**
-
-Desarrollador de software y estudiante de Ingeniería de Software, con interés en desarrollo backend con .NET, bases de datos e integraciones empresariales. [Perfil en GitHub](https://github.com/fmarquezrojas-dev)
+**Fabrizio Antonio Marquez Rojas** · Desarrollador de software y estudiante de Ingeniería de Software, con interés en desarrollo backend con .NET, bases de datos e integraciones empresariales. [Perfil en GitHub](https://github.com/fmarquezrojas-dev)
