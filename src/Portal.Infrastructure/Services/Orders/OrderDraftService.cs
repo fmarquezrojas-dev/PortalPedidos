@@ -27,6 +27,7 @@ public sealed class OrderDraftService : IOrderDraftService
     private readonly ICurrentUser _currentUser;
     private readonly ICustomerEligibilityService _customerEligibility;
     private readonly CommercialPortfolioQuery _portfolio;
+    private readonly ISelectionProof _proof;
 
     private static readonly TimeZoneInfo PeruTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById(
@@ -37,12 +38,13 @@ public sealed class OrderDraftService : IOrderDraftService
     public OrderDraftService(
         PortalDbContext dbContext,
         ICurrentUser currentUser,
-        ICustomerEligibilityService customerEligibility, CommercialPortfolioQuery portfolio)
+        ICustomerEligibilityService customerEligibility, CommercialPortfolioQuery portfolio, ISelectionProof proof)
     {
         _dbContext = dbContext;
         _currentUser = currentUser;
         _customerEligibility = customerEligibility;
         _portfolio = portfolio;
+        _proof = proof;
     }
 
     private string RequireCreator()
@@ -138,7 +140,8 @@ public sealed class OrderDraftService : IOrderDraftService
         product => new ProductOptionDto
         {
             Id = product.Id, Code = product.ExternalCode, Name = product.Name,
-            UnitPrice = product.UnitPrice, IsActive = product.IsActive
+            UnitPrice = product.UnitPrice, IsActive = product.IsActive,
+            UnitCode = product.UnitCode, CatalogVersion = product.CatalogVersion
         };
 
     public async Task<CaptureSearchPage<CustomerOptionDto>> SearchCustomersAsync(
@@ -151,9 +154,12 @@ public sealed class OrderDraftService : IOrderDraftService
             .OrderByDescending(c => c.ExternalCode == term)
             .ThenBy(c => c.ExternalCode).ThenBy(c => c.Id)
             .Skip(offset)
-            .Select(c => new CustomerOptionDto { Id = c.Id, Code = c.ExternalCode, Name = c.Name })
+            .Select(c => new CustomerOptionDto { Id = c.Id, Code = c.ExternalCode, Name = c.Name, CatalogVersion = c.CatalogVersion })
             .Take(SearchLimit + 1).ToListAsync(cancellationToken);
-        return new(items.Take(SearchLimit).ToArray(), items.Count > SearchLimit);
+        var page = items.Take(SearchLimit).ToArray();
+        foreach (var item in page)
+            item.Proof = _proof.Issue(new(item.Id, item.Code, item.Name, item.CatalogVersion));
+        return new(page, items.Count > SearchLimit);
     }
 
     public async Task<CaptureSearchPage<ProductOptionDto>> SearchProductsAsync(
@@ -167,7 +173,27 @@ public sealed class OrderDraftService : IOrderDraftService
             .Skip(offset)
             .Select(ProductOption)
             .Take(SearchLimit + 1).ToListAsync(cancellationToken);
-        return new(items.Take(SearchLimit).ToArray(), items.Count > SearchLimit);
+        var page = items.Take(SearchLimit).ToArray();
+        var state = await _dbContext.CatalogSyncStates.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == 1, cancellationToken);
+        await ReadStockAsync(page, state, cancellationToken);
+        return new(page, items.Count > SearchLimit);
+    }
+
+    private async Task ReadStockAsync(ProductOptionDto[] products, CatalogSyncState? state, CancellationToken ct)
+    {
+        if (products.Length == 0) return;
+        var ids = products.Select(p => p.Id).ToArray();
+        var stocks = await _dbContext.InventorySnapshots.AsNoTracking()
+            .Where(s => s.WarehouseCode == "01" && ids.Contains(s.ProductId))
+            .ToDictionaryAsync(s => s.ProductId, ct);
+        var now = DateTime.UtcNow;
+        foreach (var item in products)
+        {
+            item.Stock = StockReading.Evaluate(state, stocks.GetValueOrDefault(item.Id), item.CatalogVersion, now);
+            if (item.IsActive)
+                item.Proof = _proof.Issue(new(item.Id, item.Code, item.Name, item.CatalogVersion, item.UnitCode, item.UnitPrice));
+        }
     }
 
     public async Task<OrderDraftFormDataDto> GetFormDataAsync(
@@ -202,6 +228,7 @@ public sealed class OrderDraftService : IOrderDraftService
                 .Where(p => productIds.Contains(p.Id))
                 .Select(ProductOption).ToArrayAsync(cancellationToken);
 
+        await ReadStockAsync(products, state, cancellationToken);
         var eligibility = await _customerEligibility.EvaluateAsync(customer, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -209,11 +236,36 @@ public sealed class OrderDraftService : IOrderDraftService
         {
             CatalogVersion = state?.CurrentVersion ?? 0,
             TodayInPeru = TodayInPeru(),
-            Customer = customer is null ? null : new CustomerOptionDto
-            { Id = customer.Id, Code = customer.ExternalCode, Name = customer.Name },
+            Customer = customer is null || !eligibility.IsEligible ? null : new CustomerOptionDto
+            {
+                Id = customer.Id, Code = customer.ExternalCode, Name = customer.Name,
+                CatalogVersion = customer.CatalogVersion,
+                Proof = _proof.Issue(new(customer.Id, customer.ExternalCode, customer.Name, customer.CatalogVersion))
+            },
             CustomerIsEligible = eligibility.IsEligible,
             Products = products
         };
+    }
+
+    private void VerifySelections(long formVersion, long current, Customer customer, string? customerProof,
+        IReadOnlyDictionary<Guid, Product> products, IReadOnlyList<CreateOrderDraftLineRequest> lines, bool accepted)
+    {
+        bool Matches(string? proof, CommercialSelection actual)
+        {
+            var seen = _proof.Read(proof, actual.Id);
+            return seen is not null && actual.Version == current && seen.Version >= formVersion &&
+                seen.Version <= current && (!seen.RequiresAcceptance || accepted) &&
+                (seen with { Version = current, RequiresAcceptance = false }) == actual;
+        }
+
+        if (formVersion <= 0 || formVersion > current ||
+            !Matches(customerProof, new(customer.Id, customer.ExternalCode, customer.Name, customer.CatalogVersion)) ||
+            lines.Any(line => !products.TryGetValue(line.ProductId, out var p) ||
+                !Matches(line.Proof, new(p.Id, p.ExternalCode, p.Name, p.CatalogVersion, p.UnitCode, p.UnitPrice))))
+        {
+            throw new OrderDraftException(
+                "El catálogo cambió o no se pudo verificar la selección. Revisa los datos actuales y confirma los importes.");
+        }
     }
 
     public async Task<Guid> CreateAsync(
@@ -320,13 +372,6 @@ public sealed class OrderDraftService : IOrderDraftService
                 "Primero debe completarse una sincronización del catálogo.");
         }
 
-        if (request.CatalogVersion != state.CurrentVersion)
-        {
-            throw new OrderDraftException(
-                "El catálogo cambió mientras preparabas el pedido. " +
-                "Revisa los productos y precios actualizados antes de guardar.");
-        }
-
         var customer = await _dbContext.Customers
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -352,11 +397,8 @@ public sealed class OrderDraftService : IOrderDraftService
                 product => product.Id,
                 cancellationToken);
 
-        if (products.Count != productIds.Length)
-        {
-            throw new OrderDraftException(
-                "Uno o más productos ya no están disponibles en el catálogo.");
-        }
+        VerifySelections(request.CatalogVersion, state.CurrentVersion, customer, request.CustomerProof,
+            products, request.Lines, request.AcceptCurrentPrices);
 
         // Obtener el equipo desde la base de datos.
         // No se recibe desde el formulario del navegador.
@@ -408,6 +450,7 @@ public sealed class OrderDraftService : IOrderDraftService
                 ProductId = product.Id,
                 ItemCode = product.ExternalCode,
                 Description = product.Name,
+                UnitCode = product.UnitCode,
                 Quantity = source.Quantity,
                 UnitPrice = product.UnitPrice,
                 LineAmount = lineAmount,
@@ -490,13 +533,14 @@ public sealed class OrderDraftService : IOrderDraftService
             .AsNoTracking()
             .Where(line => line.OrderId == order.Id)
             .OrderBy(line => line.LineNumber)
-            .Select(line => new SavedDraftLine(line.ProductId, (int)line.Quantity, line.UnitPrice))
+            .Select(line => new SavedDraftLine(line.ProductId, (int)line.Quantity, line.UnitPrice, line.UnitCode, line.Description))
             .ToListAsync(cancellationToken);
 
         return new OrderDraftEditDto
         {
             Id = order.Id,
             PublicNumber = order.PublicNumber,
+            CustomerName = order.CustomerName,
             CustomerId = order.CustomerId,
             RequestedDate = order.RequestedDate,
             Subtotal = order.Subtotal,
@@ -623,13 +667,6 @@ public sealed class OrderDraftService : IOrderDraftService
                 "No hay un catálogo sincronizado disponible.");
         }
 
-        if (request.CatalogVersion != state.CurrentVersion)
-        {
-            throw new OrderDraftException(
-                "El catálogo cambió mientras editabas. " +
-                "Revisa los precios actualizados antes de guardar.");
-        }
-
         var customer = await _dbContext.Customers
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -655,11 +692,8 @@ public sealed class OrderDraftService : IOrderDraftService
                 product => product.Id,
                 cancellationToken);
 
-        if (products.Count != productIds.Length)
-        {
-            throw new OrderDraftException(
-                "Uno o más productos están inactivos o ya no existen.");
-        }
+        VerifySelections(request.CatalogVersion, state.CurrentVersion, customer, request.CustomerProof,
+            products, request.Lines, request.AcceptCurrentPrices);
 
         var previousLines = await _dbContext.SalesOrderLines
             .Where(line => line.OrderId == order.Id)
@@ -718,6 +752,7 @@ public sealed class OrderDraftService : IOrderDraftService
                 ProductId = product.Id,
                 ItemCode = product.ExternalCode,
                 Description = product.Name,
+                UnitCode = product.UnitCode,
                 Quantity = source.Quantity,
                 UnitPrice = product.UnitPrice,
                 LineAmount = decimal.Round(
@@ -1064,6 +1099,10 @@ public sealed class OrderDraftService : IOrderDraftService
                     "Edita el borrador antes de enviarlo.");
             }
 
+            if (product.Name != line.Description || line.UnitCode != product.UnitCode)
+                throw new OrderSubmissionException("CATALOG_CHANGED",
+                    $"Revisa el nombre o la unidad de {line.ItemCode} en Editar antes de enviar.");
+
             if (product.UnitPrice != line.UnitPrice)
             {
                 throw new OrderSubmissionException(
@@ -1073,10 +1112,9 @@ public sealed class OrderDraftService : IOrderDraftService
                     "y guarda antes de enviarlo.");
             }
 
-            if (!stocks.TryGetValue(line.ProductId, out var stock) ||
-                stock.ObservedAtUtc < catalogCheckUtc.AddMinutes(-5) ||
-                stock.ObservedAtUtc > catalogCheckUtc.AddMinutes(1) ||
-                stock.CatalogVersion != state.CurrentVersion)
+            var reading = StockReading.Evaluate(state, stocks.GetValueOrDefault(line.ProductId),
+                product.CatalogVersion, catalogCheckUtc);
+            if (reading.Status != "fresh")
             {
                 throw new OrderSubmissionException(
                     "CATALOG_STALE",
@@ -1084,7 +1122,7 @@ public sealed class OrderDraftService : IOrderDraftService
                     "Espera una actualización del catálogo.");
             }
 
-            if (stock.Available < line.Quantity)
+            if (!reading.Covers(line.Quantity))
             {
                 throw new OrderSubmissionException(
                     "INSUFFICIENT_STOCK",
@@ -1134,11 +1172,11 @@ public sealed class OrderDraftService : IOrderDraftService
                 customerEligibility.Message ?? "El cliente ya no está disponible. Revisa el borrador.");
         }
 
-        if (customer.ExternalCode != order.CustomerCode)
+        if (customer.ExternalCode != order.CustomerCode || customer.Name != order.CustomerName || customer.CatalogVersion != state.CurrentVersion)
         {
             throw new OrderSubmissionException(
                 "CATALOG_CHANGED",
-                "El código ERP del cliente cambió. Edita y revisa el borrador antes de enviarlo.");
+                "Los datos del cliente cambiaron. Edita y revisa el borrador antes de enviarlo.");
         }
 
         _dbContext.Entry(order)

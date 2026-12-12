@@ -205,3 +205,21 @@ dialog .inline-back { display:none; }
   .attention-tools { flex-wrap:wrap; }
   .attention-tools .search { flex:1 1 12rem; }
 }
+
+/* Captura y confirmación. Cada fila conserva su orden de teclado en pantallas estrechas. */
+.line-stock, .product-review { overflow-wrap:anywhere; line-height:1.45; }
+@media (max-width: 767px) {
+    .table-responsive table.order-review-table, .order-review-table tbody { display:block; width:100%; min-width:0; }
+    .order-review-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .order-review-table tr { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--line); padding:8px 0; }
+    .order-review-table td { display:block; border:0; min-width:0; white-space:normal !important; overflow-wrap:anywhere; }
+    .order-review-table td:first-child { grid-column:1 / -1; }
+    .order-review-table td:nth-child(even) { text-align:left !important; }
+    .order-review-table td .line-quantity { max-width:8rem; }
+    .order-review-table [autofocus] { outline-offset:2px; }
+    .order-review-table .line-product, .order-review-table .line-quantity { min-width:0; }
+    .order-review-table td:nth-child(2)::before { content:"Cantidad"; }
+    .order-review-table td:nth-child(3)::before { content:"Precio"; }
+    .order-review-table td:nth-child(4)::before { content:"Importe"; }
+    .order-review-table td:nth-child(n+2)::before { display:block; color:var(--muted); font-size:.78rem; }
+}

@@ -17,7 +17,7 @@ namespace Portal.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -224,9 +224,15 @@ namespace Portal.Infrastructure.Persistence.Migrations
                     b.Property<long>("CurrentVersion")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("InventoryAnchorUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<string>("LastErrorCode")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime?>("LastObservedAtUtc")
+                        .HasColumnType("datetime2(3)");
 
                     b.Property<DateTime?>("LastSuccessAtUtc")
                         .HasColumnType("datetime2(3)");
@@ -1101,6 +1107,10 @@ namespace Portal.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
+
+                    b.Property<string>("UnitCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(19, 4)

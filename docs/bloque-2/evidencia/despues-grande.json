@@ -1,0 +1,272 @@
+{
+  "longBytes": 2468512,
+  "long": [
+    {
+      "processMs": 6250.8,
+      "before": {
+        "v": 24,
+        "ok": "2026-12-12T14:49:59.903",
+        "c": 510,
+        "p": 530,
+        "i": 530
+      },
+      "after": {
+        "v": 35,
+        "ok": "2026-12-12T14:51:17.355",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "exit": 0,
+      "probes": [
+        {
+          "op": "erp_GET",
+          "ms": 125.0897
+        },
+        {
+          "op": "catalog",
+          "bytes": 2468512
+        },
+        {
+          "op": "sync",
+          "ms": 4670.0883,
+          "Commands": 601,
+          "Tracked": 25001,
+          "Saved": 25001,
+          "SqlMs": 1595.372599999998,
+          "TxMs": 3730.0373000000004
+        }
+      ],
+      "codes": [],
+      "exception": [],
+      "updated": {
+        "clients": 5000,
+        "products": 10000,
+        "inventory": 10000
+      }
+    },
+    {
+      "processMs": 2996.51,
+      "before": {
+        "v": 35,
+        "ok": "2026-12-12T14:51:17.355",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "after": {
+        "v": 35,
+        "ok": "2026-12-12T14:51:26.567",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "exit": 0,
+      "probes": [
+        {
+          "op": "erp_GET",
+          "ms": 190.6201
+        },
+        {
+          "op": "catalog",
+          "bytes": 2468511
+        },
+        {
+          "op": "sync",
+          "ms": 1601.8975,
+          "Commands": 6,
+          "Tracked": 25001,
+          "Saved": 1,
+          "SqlMs": 36.050399999999996,
+          "TxMs": 688.0152999999999
+        }
+      ],
+      "codes": [],
+      "exception": [],
+      "updated": {
+        "clients": 0,
+        "products": 0,
+        "inventory": 0
+      }
+    }
+  ],
+  "compactBytes": 1755082,
+  "compact": {
+    "processMs": 18138.32,
+    "before": {
+      "v": 35,
+      "ok": "2026-12-12T14:51:26.567",
+      "c": 5000,
+      "p": 10000,
+      "i": 10000
+    },
+    "after": {
+      "v": 36,
+      "ok": "2026-12-12T14:51:30.352",
+      "c": 5000,
+      "p": 10000,
+      "i": 10000
+    },
+    "exit": 0,
+    "probes": [
+      {
+        "op": "erp_GET",
+        "ms": 110.7385
+      },
+      {
+        "op": "catalog",
+        "bytes": 1755082
+      },
+      {
+        "op": "sync",
+        "ms": 15351.9315,
+        "Commands": 601,
+        "Tracked": 25001,
+        "Saved": 25001,
+        "SqlMs": 13087.158599999997,
+        "TxMs": 14599.6006
+      }
+    ],
+    "codes": [],
+    "exception": [],
+    "updated": {
+      "clients": 5000,
+      "products": 10000,
+      "inventory": 10000
+    }
+  },
+  "repeat": [
+    {
+      "processMs": 3093.6,
+      "before": {
+        "v": 36,
+        "ok": "2026-12-12T14:51:30.352",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "after": {
+        "v": 36,
+        "ok": "2026-12-12T14:51:49.249",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "exit": 0,
+      "probes": [
+        {
+          "op": "erp_GET",
+          "ms": 119.8403
+        },
+        {
+          "op": "catalog",
+          "bytes": 1755082
+        },
+        {
+          "op": "sync",
+          "ms": 1536.8599,
+          "Commands": 6,
+          "Tracked": 25001,
+          "Saved": 1,
+          "SqlMs": 37.5991,
+          "TxMs": 739.9685999999999
+        }
+      ],
+      "codes": [],
+      "exception": [],
+      "updated": {
+        "clients": 0,
+        "products": 0,
+        "inventory": 0
+      }
+    },
+    {
+      "processMs": 2591.87,
+      "before": {
+        "v": 36,
+        "ok": "2026-12-12T14:51:49.249",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "after": {
+        "v": 36,
+        "ok": "2026-12-12T14:51:52.685",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "exit": 0,
+      "probes": [
+        {
+          "op": "erp_GET",
+          "ms": 107.9489
+        },
+        {
+          "op": "catalog",
+          "bytes": 1755082
+        },
+        {
+          "op": "sync",
+          "ms": 1358.6801,
+          "Commands": 6,
+          "Tracked": 25001,
+          "Saved": 1,
+          "SqlMs": 35.084199999999996,
+          "TxMs": 655.3522999999999
+        }
+      ],
+      "codes": [],
+      "exception": [],
+      "updated": {
+        "clients": 0,
+        "products": 0,
+        "inventory": 0
+      }
+    },
+    {
+      "processMs": 2765.09,
+      "before": {
+        "v": 36,
+        "ok": "2026-12-12T14:51:52.685",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "after": {
+        "v": 36,
+        "ok": "2026-12-12T14:51:58.715",
+        "c": 5000,
+        "p": 10000,
+        "i": 10000
+      },
+      "exit": 0,
+      "probes": [
+        {
+          "op": "erp_GET",
+          "ms": 129.644
+        },
+        {
+          "op": "catalog",
+          "bytes": 1755082
+        },
+        {
+          "op": "sync",
+          "ms": 1481.545,
+          "Commands": 6,
+          "Tracked": 25001,
+          "Saved": 1,
+          "SqlMs": 36.101299999999995,
+          "TxMs": 685.3978999999999
+        }
+      ],
+      "codes": [],
+      "exception": [],
+      "updated": {
+        "clients": 0,
+        "products": 0,
+        "inventory": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "browser": "141.0.7390.37",
+  "cases": [
+    {
+      "width": 1440,
+      "theme": "light",
+      "shortage": 1,
+      "duplicate": true,
+      "offline": true,
+      "keyboard": true,
+      "remove": true,
+      "reopen": true,
+      "submitDisabled": true,
+      "reserved": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "shortage": 1,
+      "duplicate": true,
+      "offline": true,
+      "keyboard": true,
+      "remove": true,
+      "reopen": true,
+      "submitDisabled": true,
+      "reserved": 0
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "shortage": 1,
+      "duplicate": true,
+      "offline": true,
+      "keyboard": true,
+      "remove": true,
+      "reopen": true,
+      "submitDisabled": true,
+      "reserved": 0
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "shortage": 1,
+      "duplicate": true,
+      "offline": true,
+      "keyboard": true,
+      "remove": true,
+      "reopen": true,
+      "submitDisabled": true,
+      "reserved": 0
+    }
+  ]
+}

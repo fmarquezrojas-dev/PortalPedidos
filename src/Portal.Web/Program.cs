@@ -110,6 +110,7 @@ if (dockerDemo)
 }
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<ISelectionProof, SelectionProof>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CommercialPortfolioQuery>();
 builder.Services.AddScoped<CustomerCoverageService>();
@@ -309,9 +310,11 @@ builder.Services
             client.BaseAddress = baseUri;
             client.Timeout = TimeSpan.FromSeconds(30);
 
-            // Límite de 2 MB para el catálogo.
-            client.MaxResponseContentBufferSize =
-                2 * 1024 * 1024;
+            // Presupuesto del catálogo completo, aplicado también a respuestas sin longitud.
+            var budget = configuration.GetValue<int?>("Erp:CatalogMaxBytes") ?? 4 * 1024 * 1024;
+            if (budget is < 1 or > 16 * 1024 * 1024)
+                throw new InvalidOperationException("Erp:CatalogMaxBytes debe estar entre 1 y 16777216.");
+            client.MaxResponseContentBufferSize = budget;
 
             client.DefaultRequestHeaders.Accept.Add(
                 new MediaTypeWithQualityHeaderValue(

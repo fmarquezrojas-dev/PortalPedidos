@@ -112,8 +112,10 @@ def main():
     form = Form(html)
     order_id = form.inputs['DraftId']
     data = {key: form.inputs[key] for key in ['DraftId', 'CatalogVersion', 'RequestedDate', '__RequestVerificationToken']}
-    data.update({'CustomerId': search_option(request, 'SearchCustomers', 'C001')['id'],
-                 'Lines[0].ProductId': search_option(request, 'SearchProducts', 'P001')['id'],
+    customer = search_option(request, 'SearchCustomers', 'C001')
+    product = search_option(request, 'SearchProducts', 'P001')
+    data.update({'CustomerId': customer['id'], 'CustomerProof': customer.get('proof', ''),
+                 'Lines[0].ProductId': product['id'], 'Lines[0].Proof': product.get('proof', ''),
                  'Lines[0].Quantity': '1'})
     url, _ = request('/Orders/Create', data)
     assert '/Orders/Details/' in url and order_id in url, 'Draft was not created.'

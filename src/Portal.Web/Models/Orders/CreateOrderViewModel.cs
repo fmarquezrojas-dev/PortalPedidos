@@ -9,6 +9,14 @@ namespace Portal.Web.Models.Orders;
 
 public sealed class CreateOrderViewModel
 {
+    public string? CustomerProof { get; set; }
+
+    [BindNever, ValidateNever]
+    public bool NeedsReview { get; set; }
+
+    [BindNever, ValidateNever]
+    public string? PreviousCustomer { get; set; }
+
     public Guid DraftId { get; set; }
 
     public long CatalogVersion { get; set; }
@@ -55,8 +63,10 @@ public sealed class CreateOrderLineViewModel
     [Required(ErrorMessage = "Selecciona el producto de cada línea.")]
     public Guid? ProductId { get; set; }
 
-    // Precio mostrado en el navegador, solo para explicar cambios al volver al formulario.
-    public string? QuotedPrice { get; set; }
+    public string? Proof { get; set; }
+
+    [BindNever, ValidateNever]
+    public Portal.Application.Interfaces.Orders.CommercialSelection? Previous { get; set; }
 
     [Range(
         1,

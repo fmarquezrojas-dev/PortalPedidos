@@ -1,0 +1,19 @@
+{
+  "decisions": [
+    "Confirmed",
+    "Rejected"
+  ],
+  "reason": "INSUFFICIENT_STOCK",
+  "sent": 2,
+  "reservedDelta": 2,
+  "negative": 0,
+  "receipts": 2,
+  "otherSeller": 404,
+  "operator": 403,
+  "changedDuringCopy": 409,
+  "noConfirmationNoCopy": true,
+  "oneCopy": true,
+  "originPreserved": true,
+  "sourceSubtotal": 64,
+  "newDraftSubtotal": 68
+}

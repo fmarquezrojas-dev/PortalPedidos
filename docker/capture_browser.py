@@ -201,10 +201,19 @@ def check_product_retries(page):
         page.reload()
 
 
-def draft(page, customer, lines, check_validation=False):
+def next_requested_date(offered):
+    # Partir de la fecha comercial que muestra MVC, incluso si el cliente usa otra zona.
+    return (datetime.fromisoformat(offered).date() + timedelta(days=1)).isoformat()
+
+
+def draft(page, customer, lines, check_validation=False, next_day=False):
     page.goto("/Orders")
     page.get_by_role("link", name="Nuevo pedido", exact=True).last.click()
     oid = str(uuid.UUID(page.locator("#DraftId").input_value()))
+    if next_day:
+        # El reinicio del ERP puede cruzar la medianoche de Lima antes del envío.
+        requested = page.locator("#RequestedDate")
+        requested.fill(next_requested_date(requested.input_value()))
     if check_validation:
         check_search_states(page)
     customer_id = choose(page, None, customer)
@@ -315,8 +324,9 @@ def lost_response(demo):
                         "(SELECT COUNT(*) FROM OutboxMessages) AS messages, "
                         "(SELECT COUNT(*) FROM ErpSimulatorDockerDemo.dbo.ErpOrderReceipts) AS receipts")
         totals_before = demo.sql(totals_query)[0]
-        oid = draft(page, "TC0400", [("TP0400", 7)])
-        number = demo.order_state(oid)[0]["PublicNumber"]
+        oid = draft(page, "TC0400", [("TP0400", 7)], next_day=True)
+        saved = demo.sql(f"SELECT PublicNumber, RequestedDate, CreatedAtUtc FROM SalesOrders WHERE Id='{oid}'")[0]
+        number = saved["PublicNumber"]
         operator = demo.Session()
         operator.login("operador@portal.test")
         inbox = f"/Integration/Attention?orderNumber={number}&category=Uncertain"
@@ -414,6 +424,7 @@ def lost_response(demo):
             totals_after = demo.sql(totals_query)[0]
             assert all(totals_after[key] - value == 1 for key, value in totals_before.items())
             return dict(order=orders[0], receipt=receipt, outbox=messages[0], attempts=attempts,
+                        requestedDate=saved["RequestedDate"], createdAtUtc=saved["CreatedAtUtc"],
                         totalsBefore=totals_before, totalsAfter=totals_after,
                         sellerStates=["Pendiente de integración", "Confirmado"],
                         faultMarkerCount=1, observedUncertain=True, observedSchedule=schedule,

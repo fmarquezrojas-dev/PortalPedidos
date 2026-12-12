@@ -1,0 +1,106 @@
+{
+  "zero": {
+    "http": 409,
+    "status": "fresh",
+    "available": 0,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "fraction": {
+    "http": 409,
+    "status": "fresh",
+    "available": 3,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "missing": {
+    "http": 409,
+    "status": "missing",
+    "available": null,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "stale": {
+    "http": 409,
+    "status": "stale",
+    "available": null,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "inactiveCustomer": {
+    "http": 409,
+    "status": "fresh",
+    "available": 5,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "legacy": {
+    "http": 409,
+    "status": "fresh",
+    "available": 5,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "newPrice": {
+    "http": 409,
+    "status": "fresh",
+    "available": 5,
+    "draftUnchanged": true,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  },
+  "secondChange": {
+    "initial": 160,
+    "reviewed": 170,
+    "beforeAcceptance": 160,
+    "accepted": 175
+  },
+  "exact": {
+    "posts": 2,
+    "quantity": 5,
+    "remaining": 0,
+    "messages": 1,
+    "receipts": 1,
+    "reserved": "5.0000"
+  },
+  "reconciliation": {
+    "forced": {
+      "clients": 510,
+      "products": 530,
+      "inventory": 530
+    },
+    "automatic": {
+      "clients": 0,
+      "products": 0,
+      "inventory": 0
+    }
+  },
+  "integrity": {
+    "orders": 1,
+    "lastNumber": 1001,
+    "created": 1,
+    "confirmed": 1,
+    "financialErrors": 0,
+    "mismatches": 0,
+    "messages": 1,
+    "receipts": 1,
+    "stockErrors": 0,
+    "excessReservations": 0,
+    "duplicateReceipts": 0,
+    "duplicateMessages": 0,
+    "histories": 3
+  }
+}

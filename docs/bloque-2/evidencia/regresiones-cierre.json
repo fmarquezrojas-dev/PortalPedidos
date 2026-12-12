@@ -1,0 +1,23 @@
+{
+  "integrity": {
+    "orders": 13,
+    "lastNumber": 1013,
+    "created": 13,
+    "confirmed": 2,
+    "financialErrors": 0,
+    "mismatches": 0,
+    "messages": 2,
+    "receipts": 2,
+    "stockErrors": 0,
+    "excessReservations": 0,
+    "duplicateReceipts": 0,
+    "duplicateMessages": 0,
+    "histories": 17
+  },
+  "uiCompared": [
+    "final-interfaz",
+    "final-revision",
+    "visual"
+  ],
+  "uiMatches": true
+}

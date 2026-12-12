@@ -47,6 +47,8 @@ public class SalesOrderLineConfiguration
         builder.Property(line => line.Quantity)
             .HasPrecision(19, 4);
 
+        builder.Property(line => line.UnitCode).HasMaxLength(20);
+
         builder.Property(line => line.UnitPrice)
             .HasPrecision(19, 4);
 

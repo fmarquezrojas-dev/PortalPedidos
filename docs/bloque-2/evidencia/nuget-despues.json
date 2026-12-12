@@ -1,0 +1,25 @@
+﻿{
+  "version": 1,
+  "parameters": "--vulnerable --include-transitive",
+  "sources": [
+    "https://api.nuget.org/v3/index.json",
+    "C:/Program Files (x86)/Microsoft SDKs/NuGetPackages/"
+  ],
+  "projects": [
+    {
+      "path": "C:/DesarrolloLaboral/PortalPedidosWork/src/ErpSimulator.Api/ErpSimulator.Api.csproj"
+    },
+    {
+      "path": "C:/DesarrolloLaboral/PortalPedidosWork/src/Portal.Application/Portal.Application.csproj"
+    },
+    {
+      "path": "C:/DesarrolloLaboral/PortalPedidosWork/src/Portal.Domain/Portal.Domain/Portal.Domain.csproj"
+    },
+    {
+      "path": "C:/DesarrolloLaboral/PortalPedidosWork/src/Portal.Infrastructure/Portal.Infrastructure.csproj"
+    },
+    {
+      "path": "C:/DesarrolloLaboral/PortalPedidosWork/src/Portal.Web/Portal.Web.csproj"
+    }
+  ]
+}

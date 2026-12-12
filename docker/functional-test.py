@@ -176,7 +176,9 @@ def main():
         options = [smoke.search_option(lookup, 'SearchProducts', code) for code in ['P013', 'P014']]
         products = [p['id'] for p in options]
         prices = {p['id']: Decimal(str(p['unitPrice'])) for p in options}
-        data.update({'CustomerId': smoke.search_option(lookup, 'SearchCustomers', 'C009')['id'], 'Lines[0].ProductId': products[0],
+        customer = smoke.search_option(lookup, 'SearchCustomers', 'C009')
+        data.update({'CustomerId': customer['id'], 'CustomerProof': customer.get('proof', ''),
+                     'Lines[0].Proof': options[0].get('proof', ''), 'Lines[1].Proof': options[1].get('proof', ''), 'Lines[0].ProductId': products[0],
                      'Lines[0].Quantity': '0', 'Lines[0].QuotedPrice': '0.01', 'Lines[1].ProductId': products[1], 'Lines[1].Quantity': '3'})
         code, url, html = seller.request('/Orders/Create', data)
         assert code == 200 and '/Orders/Create' in url

@@ -49,7 +49,8 @@ var principal = await scope.ServiceProvider.GetRequiredService<IUserClaimsPrinci
 var actor = new CurrentUser(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = principal } });
 var portfolio = new CommercialPortfolioQuery(db, actor, TimeProvider.System);
 var eligibility = new CustomerEligibilityService(portfolio, actor, config, TimeProvider.System);
-var drafts = new OrderDraftService(db, actor, eligibility, portfolio);
+var drafts = new OrderDraftService(db, actor, eligibility, portfolio,
+    new Portal.Web.Security.SelectionProof(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), actor));
 var line = await db.SalesOrderLines.AsNoTracking().SingleAsync(l => l.OrderId == id);
 var order = await db.SalesOrders.AsNoTracking().SingleAsync(o => o.Id == id && o.OwnerUserId == user.Id);
 if (line.ItemCode != scenario.Sku) throw new InvalidOperationException("Producto ajeno al escenario.");

@@ -1,0 +1,238 @@
+{
+  "profile": "base",
+  "round": 2,
+  "exit": 0,
+  "metrics": {
+    "ms_nuevo": {
+      "count": 75,
+      "avg": 7.671969599999999,
+      "med": 7.229097,
+      "p(90)": 9.0400332,
+      "p(95)": 10.416079599999996,
+      "p(99)": 12.866251080000003,
+      "max": 13.254091
+    },
+    "checks": {
+      "rate": 1,
+      "passes": 453,
+      "fails": 0
+    },
+    "ms_directorio": {
+      "med": 7.248865,
+      "p(90)": 9.4396406,
+      "p(95)": 10.259850899999995,
+      "p(99)": 12.3635811,
+      "max": 12.371377,
+      "count": 75,
+      "avg": 7.723502026666663
+    },
+    "ms_clientes": {
+      "avg": 6.1814908000000015,
+      "med": 5.718249,
+      "p(90)": 8.032734,
+      "p(95)": 8.994436199999999,
+      "p(99)": 9.13479568,
+      "max": 9.151089,
+      "count": 75
+    },
+    "ms_pedidos": {
+      "p(95)": 9.2530984,
+      "p(99)": 14.448575960000001,
+      "max": 14.597424,
+      "count": 75,
+      "avg": 6.813071519999998,
+      "med": 6.26789,
+      "p(90)": 8.7443588
+    },
+    "http_reqs": {
+      "rate": 24.091093791799842,
+      "count": 459
+    },
+    "ms_productos": {
+      "max": 11.631654,
+      "count": 75,
+      "avg": 7.463146853333331,
+      "med": 6.973485,
+      "p(90)": 8.803169200000001,
+      "p(95)": 10.399283999999996,
+      "p(99)": 11.493645480000001
+    },
+    "iterations": {
+      "rate": 3.9364532339542224,
+      "count": 75
+    },
+    "data_received": {
+      "count": 14655996,
+      "rate": 769235.238013602
+    },
+    "ms_catalogo": {
+      "p(90)": 11.6793188,
+      "p(95)": 11.8804967,
+      "p(99)": 12.148799720000001,
+      "max": 12.328673,
+      "count": 75,
+      "avg": 9.374203413333332,
+      "med": 9.418695
+    },
+    "http_req_failed": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 459
+    }
+  },
+  "resources": [
+    {
+      "seconds": 0.02,
+      "guestOffsetMs": 3030,
+      "uncertaintyMs": 149,
+      "portal": {
+        "cpu": 18.25,
+        "MiB": 183.7
+      },
+      "erp": {
+        "cpu": 0.03,
+        "MiB": 99.0
+      },
+      "sql": {
+        "cpu": 12.96,
+        "MiB": 1164.3
+      }
+    },
+    {
+      "seconds": 2.32,
+      "guestOffsetMs": 2814,
+      "uncertaintyMs": 112,
+      "portal": {
+        "cpu": 16.91,
+        "MiB": 183.7
+      },
+      "erp": {
+        "cpu": 0.04,
+        "MiB": 99.1
+      },
+      "sql": {
+        "cpu": 8.1,
+        "MiB": 1164.3
+      }
+    },
+    {
+      "seconds": 4.45,
+      "guestOffsetMs": 2737,
+      "uncertaintyMs": 241,
+      "portal": {
+        "cpu": 17.16,
+        "MiB": 184.0
+      },
+      "erp": {
+        "cpu": 0.03,
+        "MiB": 99.1
+      },
+      "sql": {
+        "cpu": 10.0,
+        "MiB": 1165.3
+      }
+    },
+    {
+      "seconds": 6.89,
+      "guestOffsetMs": 2406,
+      "uncertaintyMs": 59,
+      "portal": {
+        "cpu": 14.97,
+        "MiB": 183.7
+      },
+      "erp": {
+        "cpu": 0.03,
+        "MiB": 99.0
+      },
+      "sql": {
+        "cpu": 8.2,
+        "MiB": 1164.3
+      }
+    },
+    {
+      "seconds": 8.72,
+      "guestOffsetMs": 2230,
+      "uncertaintyMs": 85,
+      "portal": {
+        "cpu": 19.53,
+        "MiB": 184.9
+      },
+      "erp": {
+        "cpu": 0.0,
+        "MiB": 99.0
+      },
+      "sql": {
+        "cpu": 9.34,
+        "MiB": 1165.3
+      }
+    },
+    {
+      "seconds": 11.0,
+      "guestOffsetMs": 2067,
+      "uncertaintyMs": 110,
+      "portal": {
+        "cpu": 16.6,
+        "MiB": 184.0
+      },
+      "erp": {
+        "cpu": 0.04,
+        "MiB": 99.0
+      },
+      "sql": {
+        "cpu": 13.55,
+        "MiB": 1164.3
+      }
+    },
+    {
+      "seconds": 13.21,
+      "guestOffsetMs": 1868,
+      "uncertaintyMs": 81,
+      "portal": {
+        "cpu": 15.21,
+        "MiB": 185.3
+      },
+      "erp": {
+        "cpu": 0.01,
+        "MiB": 99.1
+      },
+      "sql": {
+        "cpu": 8.27,
+        "MiB": 1164.3
+      }
+    },
+    {
+      "seconds": 15.38,
+      "guestOffsetMs": 4408,
+      "uncertaintyMs": 56,
+      "portal": {
+        "cpu": 13.24,
+        "MiB": 185.8
+      },
+      "erp": {
+        "cpu": 0.18,
+        "MiB": 99.1
+      },
+      "sql": {
+        "cpu": 7.73,
+        "MiB": 1164.3
+      }
+    },
+    {
+      "seconds": 17.53,
+      "guestOffsetMs": 4163,
+      "uncertaintyMs": 159,
+      "portal": {
+        "cpu": 1.04,
+        "MiB": 185.9
+      },
+      "erp": {
+        "cpu": 0.0,
+        "MiB": 99.1
+      },
+      "sql": {
+        "cpu": 1.6,
+        "MiB": 1164.3
+      }
+    }
+  ]
+}

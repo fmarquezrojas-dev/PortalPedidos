@@ -1,0 +1,8 @@
+{
+  "login": true,
+  "logout": true,
+  "denied403": 3,
+  "lockoutAfter": 5,
+  "terminated": true,
+  "openFormDenied": true
+}

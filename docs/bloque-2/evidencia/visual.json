@@ -1,0 +1,55 @@
+{
+  "checks": [
+    {
+      "width": 1440,
+      "theme": "light",
+      "action": "Submit",
+      "internalOverflow": false
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "action": "Edit",
+      "internalOverflow": false
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "action": "Submit",
+      "internalOverflow": false
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "action": "Edit",
+      "internalOverflow": false
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "action": "Submit",
+      "internalOverflow": false
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "action": "Edit",
+      "internalOverflow": false
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "action": "Submit",
+      "internalOverflow": false
+    },
+    {
+      "width": 390,
+      "theme": "dark",
+      "action": "Edit",
+      "internalOverflow": false
+    }
+  ],
+  "correctionSeconds": 0.485,
+  "correctedSubtotal": 266,
+  "errors": []
+}

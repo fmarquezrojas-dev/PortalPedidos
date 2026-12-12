@@ -1,0 +1,122 @@
+{
+  "antes": {
+    "base": {
+      "requests": 1377,
+      "checks": 1359,
+      "failed": 0,
+      "maxRate": 0,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "samples": 27,
+      "bytes": 39844094,
+      "maxOffsetMs": 4398,
+      "usage": {
+        "portal": {
+          "cpuMedian": 13.49,
+          "maxMiB": 218.0
+        },
+        "sql": {
+          "cpuMedian": 8.17,
+          "maxMiB": 923.2
+        },
+        "erp": {
+          "cpuMedian": 0.03,
+          "maxMiB": 100.2
+        }
+      }
+    },
+    "compacto": {
+      "requests": 1377,
+      "checks": 1359,
+      "failed": 0,
+      "maxRate": 0,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "samples": 23,
+      "bytes": 39846230,
+      "maxOffsetMs": 4442,
+      "usage": {
+        "portal": {
+          "cpuMedian": 14.13,
+          "maxMiB": 194.6
+        },
+        "sql": {
+          "cpuMedian": 19.54,
+          "maxMiB": 1060.9
+        },
+        "erp": {
+          "cpuMedian": 0.02,
+          "maxMiB": 137.9
+        }
+      }
+    }
+  },
+  "despues": {
+    "base": {
+      "requests": 1377,
+      "checks": 1359,
+      "failed": 0,
+      "maxRate": 0,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "samples": 27,
+      "bytes": 43975127,
+      "maxOffsetMs": 4421,
+      "usage": {
+        "portal": {
+          "cpuMedian": 16.67,
+          "maxMiB": 210.2
+        },
+        "sql": {
+          "cpuMedian": 8.54,
+          "maxMiB": 1165.3
+        },
+        "erp": {
+          "cpuMedian": 0.03,
+          "maxMiB": 99.2
+        }
+      }
+    },
+    "compacto": {
+      "requests": 1377,
+      "checks": 1359,
+      "failed": 0,
+      "maxRate": 0,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "samples": 19,
+      "bytes": 43980136,
+      "maxOffsetMs": 4913,
+      "usage": {
+        "portal": {
+          "cpuMedian": 17.13,
+          "maxMiB": 187.3
+        },
+        "sql": {
+          "cpuMedian": 21.32,
+          "maxMiB": 1808.4
+        },
+        "erp": {
+          "cpuMedian": 0.04,
+          "maxMiB": 144.9
+        }
+      }
+    }
+  }
+}

@@ -47,6 +47,7 @@ public class CopyRejectedOrderLineDto
 
     public decimal OriginalUnitPrice { get; set; }
 
+    public string? UnitCode { get; set; }
     public decimal? CurrentUnitPrice { get; set; }
 
     public decimal? CurrentLineAmount { get; set; }

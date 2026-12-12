@@ -126,7 +126,13 @@
                 for (const item of page.items) {
                     if (existing.has(item.id)) continue;
                     const option = new Option(item.code + " - " + item.name, item.id);
-                    if (item.unitPrice != null) option.dataset.price = item.unitPrice.toFixed(4);
+                    option.dataset.proof = item.proof ?? "";
+                    if (item.unitPrice != null) {
+                        option.dataset.price = item.unitPrice.toFixed(4);
+                        option.dataset.unit = item.unitCode;
+                        option.dataset.stock = JSON.stringify(item.stock);
+                        option.dataset.received = performance.now();
+                    }
                     select.add(option);
                 }
                 offset = start + page.items.length;
@@ -192,7 +198,10 @@
         customerSelect.setCustomValidity(customerSelect.selectedOptions[0]?.dataset.unavailable
             ? "Selecciona un cliente habilitado." : "");
     }
-    customerSelect.addEventListener("change", validateCustomer);
+    customerSelect.addEventListener("change", () => {
+        validateCustomer();
+        updateForm();
+    });
     validateCustomer();
 
     function registerSelections() {
@@ -207,7 +216,41 @@
         }
     }
 
+    const lima = new Intl.DateTimeFormat("es-PE", {
+        timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    });
+
+    function renderStock(row, option, quantity, index) {
+        const note = row.querySelector(".line-stock");
+        const stock = JSON.parse(option?.dataset.stock || "null");
+        const expired = stock && (stock.status === "stale" ||
+            performance.now() - Number(option.dataset.received || 0) > stock.remainingSeconds * 1000);
+        let text = "";
+        let warning = false;
+        if (stock) {
+            warning = true;
+            if (stock.status === "missing") text = "Sin registro de inventario · Espera la siguiente actualización.";
+            else if (expired) text = "Lectura vencida · Vuelve a consultar la disponibilidad antes de enviar.";
+            else {
+                const missing = quantity && quantity - stock.available;
+                warning = missing > 0 || stock.available === 0;
+                text = (quantity ? "Solicitas " + quantity + " · " : "") +
+                    "Disponibles " + stock.available + " " + option.dataset.unit +
+                    (missing > 0 ? " · Faltan " + missing : "") +
+                    " · Almacén 01 · Lectura " + lima.format(new Date(stock.observedAtUtc)) + ", Lima";
+            }
+            if (stock.connectionProblem) text += " · Última actualización sin conexión al ERP.";
+        }
+        if (note.textContent !== text) note.textContent = text;
+        note.classList.toggle("text-warning-emphasis", warning);
+        note.classList.toggle("text-body-secondary", !warning);
+        note.id = "stock-" + index;
+        row.querySelector(".line-quantity").setAttribute("aria-describedby", note.id);
+    }
+
     function updateForm() {
+        form.elements.CustomerProof.value = customerSelect.selectedOptions[0]?.dataset.proof ?? "";
         const rows = getRows();
         const productCounts = new Map();
 
@@ -269,10 +312,11 @@
                 productSelect.options[productSelect.selectedIndex];
 
             const rawPrice = selectedOption?.dataset.price;
-            const quote = row.querySelector(".quoted-price");
-            quote.name = `Lines[${index}].QuotedPrice`;
-            quote.value = rawPrice ?? "";
+            const proof = row.querySelector(".selection-proof");
+            proof.name = "Lines[" + index + "].Proof";
+            proof.value = selectedOption?.dataset.proof ?? "";
             const quantity = readQuantity(quantityInput);
+            renderStock(row, selectedOption, quantity, index);
 
             // La vista genera los precios con formato invariante
             // y exactamente cuatro decimales.
@@ -293,6 +337,13 @@
             const lineCents =
                 (priceUnits * BigInt(quantity) + 50n) / 100n;
 
+            const priceReview = review?.querySelector(".price-review");
+            if (priceReview && !review.hidden) {
+                const old = BigInt(priceReview.dataset.before.replace(".", ""));
+                const difference = lineCents - (old * BigInt(quantity) + 50n) / 100n;
+                priceReview.querySelector("b").textContent =
+                    (difference > 0n ? "+" : "") + amountFormatter.format(Number(difference) / 100);
+            }
             totalCents += lineCents;
 
             row.querySelector(".line-price").textContent =
@@ -458,7 +509,16 @@
         updateForm();
     });
 
+    window.setInterval(() => {
+        if (!document.hidden && !submitting) updateForm();
+    }, 15000);
+
     form.addEventListener("submit", event => {
+        if (!navigator.onLine) {
+            event.preventDefault();
+            showNotice("Sin conexión. Conserva esta página abierta e intenta guardar al recuperar la red.", true);
+            return;
+        }
         updateForm();
 
         if (event.defaultPrevented) {
@@ -505,4 +565,9 @@
 
     registerSelections();
     updateForm();
+    if (form.querySelector(".validation-summary-errors")) {
+        (form.querySelector("select:invalid, input.input-validation-error") ??
+            [...getRows()].find(r => r.querySelector(".product-review")?.textContent.trim() ||
+                r.querySelector(".line-stock.text-warning-emphasis"))?.querySelector("select"))?.focus();
+    }
 })();

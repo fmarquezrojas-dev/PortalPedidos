@@ -3,12 +3,13 @@ using System.Collections.Generic;
 
 namespace Portal.Application.DTOs.Orders;
 
-public sealed record SavedDraftLine(Guid ProductId, int Quantity, decimal UnitPrice);
+public sealed record SavedDraftLine(Guid ProductId, int Quantity, decimal UnitPrice, string? UnitCode, string Description);
 
 public sealed class OrderDraftEditDto
 {
     public Guid Id { get; init; }
 
+    public string CustomerName { get; init; } = "";
     public long PublicNumber { get; init; }
 
     public Guid CustomerId { get; init; }
@@ -25,6 +26,7 @@ public sealed class OrderDraftEditDto
 
 public sealed class UpdateOrderDraftRequest
 {
+    public string? CustomerProof { get; init; }
     public Guid Id { get; init; }
 
     public Guid CustomerId { get; init; }

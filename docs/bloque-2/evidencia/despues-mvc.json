@@ -1,0 +1,80 @@
+{
+  "decisionObservedMs": 4012.17,
+  "B": {
+    "messages": 1,
+    "receipts": 1,
+    "reserved": "7.0000"
+  },
+  "reservationSync": {
+    "processMs": 3542.44,
+    "before": {
+      "v": 2,
+      "ok": "2026-12-12T14:48:49.498",
+      "c": 510,
+      "p": 530,
+      "i": 530
+    },
+    "after": {
+      "v": 3,
+      "ok": "2026-12-12T14:49:04.846",
+      "c": 510,
+      "p": 530,
+      "i": 530
+    },
+    "exit": 0,
+    "probes": [
+      {
+        "op": "erp_GET",
+        "ms": 102.5337
+      },
+      {
+        "op": "catalog",
+        "bytes": 119062
+      },
+      {
+        "op": "sync",
+        "ms": 1941.8584,
+        "Commands": 43,
+        "Tracked": 1571,
+        "Saved": 1571,
+        "SqlMs": 452.76200000000006,
+        "TxMs": 1092.5407
+      }
+    ],
+    "codes": [],
+    "exception": [],
+    "updated": {
+      "clients": 510,
+      "products": 530,
+      "inventory": 530
+    }
+  },
+  "create": {
+    "first": 200,
+    "details": true,
+    "firstRows": [
+      {
+        "ItemCode": "TP0002",
+        "Quantity": "5.0000",
+        "UnitPrice": "12.3456"
+      }
+    ]
+  },
+  "edit": {
+    "first": 200,
+    "details": true,
+    "firstRows": [
+      {
+        "ItemCode": "TP0002",
+        "Quantity": "5.0000",
+        "UnitPrice": "12.3456"
+      }
+    ]
+  },
+  "shortage": {
+    "status": 409,
+    "messages": 0,
+    "receipts": 0,
+    "reserved": "0.0000"
+  }
+}

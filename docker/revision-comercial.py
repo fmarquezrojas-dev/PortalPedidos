@@ -162,9 +162,13 @@ def prepare_order(n, cid, tid):
         fields = form(actor, "/Orders/Create")
         product, = rows(f"SELECT Id FROM Products WHERE ExternalCode='{sku}' AND IsActive=1")
         when = datetime.now(timezone(timedelta(hours=-5))).date() + timedelta(days=45)
+        code, = rows(f"SELECT ExternalCode FROM Customers WHERE Id='{cid}'")
+        lookup = lambda action, value: demo.smoke.search_option(lambda url: actor.request(url)[1:], action, value)
+        customer_proof = lookup("SearchCustomers", code["ExternalCode"])["proof"]
+        product_proof = lookup("SearchProducts", sku)["proof"]
         post(actor, "/Orders/Create", {TOKEN: fields[TOKEN], "CatalogVersion": fields["CatalogVersion"], "DraftId": key,
              "RequestedDate": when.isoformat(), "CustomerId": cid, "Lines[0].ProductId": product["Id"],
-             "Lines[0].Quantity": str(n)}, "/Orders/Details/" + key)
+             "CustomerProof": customer_proof, "Lines[0].Proof": product_proof, "Lines[0].Quantity": str(n)}, "/Orders/Details/" + key)
         current = rows(q)
     item, = current
     require((item["CustomerId"], item["SalesTeamId"], item["Email"], item["ItemCode"], item["Quantity"]) ==

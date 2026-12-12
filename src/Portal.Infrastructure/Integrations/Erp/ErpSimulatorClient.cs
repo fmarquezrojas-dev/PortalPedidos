@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,9 +24,11 @@ public sealed class ErpSimulatorClient : IErpClient
     {
         try
         {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(_httpClient.Timeout);
+            var token = deadline.Token;
             using var response = await _httpClient.GetAsync(
-                "sim-api/v1/catalog",
-                cancellationToken);
+                "sim-api/v1/catalog", HttpCompletionOption.ResponseHeadersRead, token);
 
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -68,9 +69,14 @@ public sealed class ErpSimulatorClient : IErpClient
                     $"Estado HTTP: {(int)response.StatusCode}.");
             }
 
-            var snapshot = await response.Content
-                .ReadFromJsonAsync<ErpCatalogSnapshotDto>(
-                    cancellationToken: cancellationToken);
+            long limit = _httpClient.MaxResponseContentBufferSize;
+            long? declared = response.Content.Headers.ContentLength;
+            if (declared > limit) throw CatalogReadStream.TooLarge(limit, declared.Value);
+            using var body = new CatalogReadStream(
+                await response.Content.ReadAsStreamAsync(token), limit, declared);
+            var snapshot = await JsonSerializer.DeserializeAsync<ErpCatalogSnapshotDto>(
+                body, JsonSerializerOptions.Web, token);
+            token.ThrowIfCancellationRequested();
 
             if (snapshot is null)
             {
@@ -101,6 +107,14 @@ public sealed class ErpSimulatorClient : IErpClient
             throw new ErpClientException(
                 "ERP_TIMEOUT",
                 "El simulador no respondió dentro del tiempo permitido.");
+        }
+        catch (HttpIOException exception) when (exception.HttpRequestError == HttpRequestError.ResponseEnded)
+        {
+            throw CatalogReadStream.Truncated();
+        }
+        catch (IOException)
+        {
+            throw new ErpClientException("ERP_CONNECTION_FAILED", "Se perdió la conexión con el simulador.");
         }
         catch (HttpRequestException)
         {

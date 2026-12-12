@@ -5,6 +5,9 @@ namespace Portal.Application.DTOs.Orders;
 
 public sealed class CustomerOptionDto
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public long CatalogVersion { get; init; }
+    public string? Proof { get; set; }
     public Guid Id { get; init; }
 
     public string Code { get; init; } = string.Empty;
@@ -14,6 +17,7 @@ public sealed class CustomerOptionDto
 
 public sealed class ProductOptionDto
 {
+    public string? Proof { get; set; }
     public Guid Id { get; init; }
 
     public string Code { get; init; } = string.Empty;
@@ -24,6 +28,11 @@ public sealed class ProductOptionDto
     public bool IsActive { get; init; }
 
     public decimal UnitPrice { get; init; }
+    public string UnitCode { get; init; } = "";
+    public string WarehouseCode => "01";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public long CatalogVersion { get; init; }
+    public Portal.Domain.Entities.StockReading? Stock { get; set; }
 }
 
 public sealed record CaptureSearchPage<T>(IReadOnlyList<T> Items, bool HasMore);
@@ -44,6 +53,8 @@ public sealed class OrderDraftFormDataDto
 
 public sealed class CreateOrderDraftRequest
 {
+    public string? CustomerProof { get; init; }
+    public bool AcceptCurrentPrices { get; init; }
     public Guid DraftId { get; init; }
 
     public Guid CustomerId { get; init; }
@@ -58,6 +69,7 @@ public sealed class CreateOrderDraftRequest
 
 public sealed class CreateOrderDraftLineRequest
 {
+    public string? Proof { get; init; }
     public Guid ProductId { get; init; }
 
     public int Quantity { get; init; }

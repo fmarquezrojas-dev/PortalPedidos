@@ -1,0 +1,31 @@
+{
+  "missing": "review",
+  "forged": "review",
+  "otherUser": "review",
+  "future": "review",
+  "mixed": "review",
+  "stockOnly": {
+    "saved": true,
+    "queue": 409,
+    "available": 3
+  },
+  "customer": "review",
+  "unit": "review",
+  "review": {
+    "shortages": [
+      2,
+      4
+    ],
+    "price": [
+      32,
+      34
+    ],
+    "delta": 10,
+    "inactive": 1,
+    "blocked": true,
+    "acceptedSubtotal": 170
+  },
+  "changedDuringAcceptance": true,
+  "inactiveCustomer": true,
+  "concurrentCreate": 1
+}

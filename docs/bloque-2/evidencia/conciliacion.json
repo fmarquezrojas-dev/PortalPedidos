@@ -1,0 +1,21 @@
+{
+  "orders": 49,
+  "lastNumber": 1049,
+  "created": 49,
+  "confirmed": 33,
+  "financialErrors": 0,
+  "mismatches": 0,
+  "messages": 34,
+  "receipts": 34,
+  "stockErrors": 0,
+  "excessReservations": 0,
+  "duplicateReceipts": 0,
+  "duplicateMessages": 0,
+  "histories": 117,
+  "erp": {
+    "decided": 34,
+    "shortage": 1
+  },
+  "portalMigrations": 11,
+  "erpMigrations": 2
+}

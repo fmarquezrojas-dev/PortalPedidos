@@ -1,0 +1,70 @@
+{
+  "anonymousChecks": 8,
+  "errors": 0,
+  "browser": "141.0.7390.37",
+  "search": {
+    "SearchCustomers": {
+      "items": 20,
+      "bytes": 1873,
+      "medianHttpMs": 8.62,
+      "lastSqlUs": 608
+    },
+    "SearchProducts": {
+      "items": 20,
+      "bytes": 2293,
+      "medianHttpMs": 15.25,
+      "lastSqlUs": 1456
+    }
+  },
+  "conflict": 409,
+  "operator": 403,
+  "lostResponse": {
+    "totalsBefore": {
+      "orders": 3,
+      "messages": 2,
+      "receipts": 2
+    },
+    "totalsAfter": {
+      "orders": 4,
+      "messages": 3,
+      "receipts": 3
+    },
+    "stockBefore": {
+      "OnHand": "1000.0000",
+      "Reserved": "0.0000"
+    },
+    "stockAfter": {
+      "OnHand": "1000.0000",
+      "Reserved": "7.0000"
+    },
+    "sellerStates": [
+      "Pendiente de integración",
+      "Confirmado"
+    ],
+    "observedUncertain": true
+  },
+  "operational": {
+    "catalogStates": [
+      "firstSyncPending",
+      "fresh",
+      "stale",
+      "futureDate"
+    ],
+    "failedReadStatus": 503,
+    "sellerAccess": 403,
+    "operatorAccess": 200
+  },
+  "portfolio": {
+    "revocation": {
+      "http": 409,
+      "linesPreserved": 2,
+      "outbox": 0
+    },
+    "expiry": {
+      "http": 409,
+      "linesPreserved": 2,
+      "outbox": 0
+    }
+  },
+  "reservation": 2
+}

@@ -118,11 +118,6 @@ public sealed class CustomerDirectoryQuery : ICustomerDirectoryQuery
         var catalogState = await _db.CatalogSyncStates
             .AsNoTracking()
             .Where(state => state.Id == 1)
-            .Select(state => new
-            {
-                state.CurrentVersion,
-                state.LastSuccessAtUtc
-            })
             .SingleOrDefaultAsync(cancellationToken);
 
         DateTime? lastSuccessAtUtc = null;
@@ -136,12 +131,7 @@ public sealed class CustomerDirectoryQuery : ICustomerDirectoryQuery
 
         DateTime now = DateTime.UtcNow;
 
-        bool catalogIsFresh =
-            catalogState is not null &&
-            catalogState.CurrentVersion > 0 &&
-            lastSuccessAtUtc.HasValue &&
-            lastSuccessAtUtc.Value >= now.AddMinutes(-5) &&
-            lastSuccessAtUtc.Value <= now.AddMinutes(1);
+        bool catalogIsFresh = catalogState?.IsFreshForSubmission(now) == true;
 
         return new CustomerDirectoryPageDto
         {

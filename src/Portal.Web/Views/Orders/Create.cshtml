@@ -35,7 +35,7 @@
 }
 
 <div class="container-fluid py-4">
-    <partial name="_Hero" model='@(("Preparación del pedido", pageTitle, Model.IsEdit ? "Modifica el borrador y revisa los precios actuales antes de guardar." : "Guarda un borrador para preparar el pedido. Las existencias se validarán al enviarlo al ERP.", "shopping-bag"))' />
+    <partial name="_Hero" model='@(("Preparación del pedido", pageTitle, Model.IsEdit ? "Modifica el borrador y revisa los precios actuales antes de guardar." : "Guarda un borrador para preparar el pedido. El ERP confirma y reserva las existencias al recibir el pedido.", "shopping-bag"))' />
 
     <div class="order-form-heading mb-2"><span class="badge bg-secondary">Borrador · Sin enviar</span></div>
 
@@ -117,9 +117,14 @@
                             <option value="">Selecciona un cliente</option>
                             @if (Model.CustomerId is Guid customerId)
                             {
-                                <option value="@customerId" data-unavailable="@(!Model.FormData.CustomerIsEligible ? "true" : null)">@(customer is null ? customerId.ToString() : $"{customer.Code} - {customer.Name}")</option>
+                                <option value="@customerId" data-proof="@customer?.Proof" data-unavailable="@(!Model.FormData.CustomerIsEligible ? "true" : null)">@(customer is null ? "Cliente no disponible" : $"{customer.Code} - {customer.Name}")</option>
                             }
                         </select>
+                        <input type="hidden" name="CustomerProof" value="@customer?.Proof" />
+                        @if (customer is not null && Model.PreviousCustomer is not null && Model.PreviousCustomer != customer.Name)
+                        {
+                            <div class="small text-warning-emphasis">Cliente anterior @Model.PreviousCustomer · Actual @customer.Name. Verifica la selección.</div>
+                        }
                         <small id="customer-search-status" class="form-text search-status" role="status"></small>
                         <span asp-validation-for="CustomerId" class="text-danger"></span>
                     </div>
@@ -160,8 +165,9 @@
                     Las cantidades deben ser enteras entre 1 y 9999.
                 </p>
 
+                <p class="small text-muted">La disponibilidad es referencial. El ERP confirma y reserva al recibir el pedido.</p>
                 <div class="table-responsive">
-                    <table class="table align-middle">
+                    <table class="table align-middle order-review-table">
                         <thead>
                             <tr>
                                 <th scope="col">Producto</th>
@@ -200,11 +206,13 @@
                                             <option value="">Selecciona un producto</option>
                                             @if (id.HasValue)
                                             {
-                                                <option value="@id" data-price="@price" data-unavailable="@(product?.IsActive == true ? null : "true")">@(product is null ? id.ToString() : $"{product.Code} - {product.Name}")</option>
+                                                <option value="@id" data-price="@price" data-proof="@product?.Proof" data-unit="@product?.UnitCode"
+                                                        data-stock="@System.Text.Json.JsonSerializer.Serialize(product?.Stock, System.Text.Json.JsonSerializerOptions.Web)" data-unavailable="@(product?.IsActive == true ? null : "true")">@(product is null ? id.ToString() : $"{product.Code} - {product.Name}")</option>
                                             }
                                         </select>
                                         <small class="form-text search-status" role="status"></small>
-                                        <input type="hidden" class="quoted-price" name="Lines[@i].QuotedPrice" value="@price" />
+                                        <div class="line-stock small mt-1" aria-live="polite"></div>
+                                        <input type="hidden" class="selection-proof" name="Lines[@i].Proof" value="@product?.Proof" />
                                         @if (id.HasValue)
                                         {
                                             <div class="small text-warning-emphasis product-review" data-product-id="@id">
@@ -216,9 +224,22 @@
                                                 {
                                                     <span>Precio guardado PEN @savedPrice.ToString("0.0000", culture).</span>
                                                 }
-                                                @if (decimal.TryParse(Model.Lines[i].QuotedPrice, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var quoted) && quoted != product?.UnitPrice)
+                                                @if (product?.IsActive == true && Model.Lines[i].Previous is { } old)
                                                 {
-                                                    <span>Precio mostrado al enviar el formulario PEN @quoted.ToString("0.0000", culture).</span>
+                                                    @if (old.Unit != product.UnitCode || old.Name != product.Name || old.Code != product.Code)
+                                                    {
+                                                        <span>Antes @old.Code · @old.Name · @(old.Unit ?? "unidad sin verificar"). Ahora @product.Code · @product.Name · @product.UnitCode. Revisa la selección.</span>
+                                                    }
+                                                    @if (old.Price is decimal before && before != product.UnitPrice)
+                                                    {
+                                                        var qty = Model.Lines[i].Quantity;
+                                                        var delta = decimal.Round(product.UnitPrice * qty, 2, MidpointRounding.AwayFromZero)
+                                                            - decimal.Round(before * qty, 2, MidpointRounding.AwayFromZero);
+                                                        <span class="price-review" data-before="@before.ToString("0.0000", CultureInfo.InvariantCulture)">
+                                                            Precio PEN @before.ToString("0.00##", culture) → @product.UnitPrice.ToString("0.00##", culture).
+                                                            Diferencia PEN <b>@delta.ToString("+0.00;-0.00;0.00", culture)</b>. Confirma el nuevo precio o quita la línea.
+                                                        </span>
+                                                    }
                                                 }
                                             </div>
                                         }
@@ -267,7 +288,7 @@
             </div>
         </div>
 
-        @if (Model.IsEdit)
+        @if (Model.IsEdit || Model.NeedsReview)
         {
             <div class="form-check mb-3">
                 <input asp-for="AcceptCurrentPrices"
@@ -316,7 +337,8 @@
                     <option value="">Selecciona un producto</option>
                 </select>
                 <small class="form-text search-status" role="status"></small>
-                <input type="hidden" class="quoted-price" />
+                <div class="line-stock small mt-1" aria-live="polite"></div>
+                <input type="hidden" class="selection-proof" />
             </td>
 
             <td>

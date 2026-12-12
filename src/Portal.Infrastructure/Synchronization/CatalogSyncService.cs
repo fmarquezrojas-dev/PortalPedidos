@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 using Portal.Application.DTOs.Catalog;
 using Portal.Application.Exceptions;
 using Portal.Application.Interfaces.Catalog;
@@ -18,22 +20,43 @@ public sealed class CatalogSyncService : ICatalogSyncService
     private readonly PortalDbContext _dbContext;
     private readonly IErpClient _erpClient;
 
+    private readonly ILogger<CatalogSyncService> _logger;
+
+    private readonly bool _alwaysReconcile;
+
     public CatalogSyncService(
         PortalDbContext dbContext,
-        IErpClient erpClient)
+        IErpClient erpClient, ILogger<CatalogSyncService> logger, IConfiguration configuration)
     {
         _dbContext = dbContext;
         _erpClient = erpClient;
+        _logger = logger;
+        _alwaysReconcile = bool.TryParse(configuration["CatalogSync:AlwaysReconcile"], out var full) && full;
+    }
+
+    private async Task<Portal.Application.DTOs.Erp.ErpCatalogSnapshotDto> ReadSnapshotAsync(CancellationToken token)
+    {
+        try
+        {
+            var photo = await _erpClient.GetCatalogAsync(token);
+            ErpCatalogValidator.Validate(photo);
+            return photo;
+        }
+        catch (ErpClientException error)
+        {
+            var last = await _dbContext.CatalogSyncStates.AsNoTracking()
+                .Where(s => s.Id == 1).Select(s => s.LastSuccessAtUtc).SingleOrDefaultAsync(token);
+            _logger.LogWarning("Catálogo {Code}. Último éxito UTC {LastSuccess}. {Detail}",
+                error.Code, last, error.Message);
+            throw;
+        }
     }
 
     public async Task<CatalogSyncResultDto> SynchronizeAsync(
         CancellationToken cancellationToken = default)
     {
         // La llamada HTTP se realiza antes de abrir la transacción SQL.
-        var snapshot = await _erpClient.GetCatalogAsync(
-            cancellationToken);
-
-        ErpCatalogValidator.Validate(snapshot);
+        var snapshot = await ReadSnapshotAsync(cancellationToken);
 
         await using var transaction = await _dbContext.Database
             .BeginTransactionAsync(cancellationToken);
@@ -97,8 +120,8 @@ public sealed class CatalogSyncService : ICatalogSyncService
             .Select(stock => (DateTime?)stock.ObservedAtUtc)
             .Max();
 
-        if (latestObservation.HasValue &&
-            snapshot.ObservedAtUtc < latestObservation.Value)
+        if (snapshot.ObservedAtUtc < latestObservation ||
+            snapshot.ObservedAtUtc <= syncState?.LastObservedAtUtc)
         {
             throw new ErpClientException(
                 "CATALOG_OLDER_SNAPSHOT",
@@ -125,107 +148,134 @@ public sealed class CatalogSyncService : ICatalogSyncService
             .Select(product => product.Code)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // Crear o actualizar clientes.
-        foreach (var source in snapshot.Customers)
+        // Una versión igual por sí sola no certifica la foto. No se comparan solo
+        // conteos ni hashes parciales. Toda fila de inventario debe pertenecer
+        // a la misma materialización para usar posteriormente la marca global.
+        bool equivalent = !_alwaysReconcile &&
+            syncState?.CurrentVersion == snapshot.CatalogVersion &&
+            syncState.InventoryAnchorUtc.HasValue &&
+            inventories.Count == snapshot.Stocks.Count &&
+            customers.All(c => c.CatalogVersion == snapshot.CatalogVersion &&
+                (!c.IsActive || receivedCustomerCodes.Contains(c.ExternalCode))) &&
+            products.All(p => p.CatalogVersion == snapshot.CatalogVersion &&
+                (!p.IsActive || receivedProductCodes.Contains(p.ExternalCode))) &&
+            snapshot.Customers.All(c => customersByCode.TryGetValue(c.Code, out var local) &&
+                local.ExternalCode == c.Code && local.Name == c.Name && local.IsActive == c.Active) &&
+            snapshot.Items.All(p => productsByCode.TryGetValue(p.Code, out var local) &&
+                local.ExternalCode == p.Code && local.Name == p.Name && local.UnitCode == p.UnitCode &&
+                local.UnitPrice == p.UnitPrice && local.IsActive == p.Active) &&
+            snapshot.Stocks.All(s => inventoriesByProduct.TryGetValue(productsByCode[s.ItemCode].Id, out var local) &&
+                local.WarehouseCode == s.WarehouseCode && local.Available == s.Available &&
+                local.CatalogVersion == snapshot.CatalogVersion && local.ObservedAtUtc == syncState.InventoryAnchorUtc);
+
+        if (!equivalent) Reconcile();
+
+        void Reconcile()
         {
-            if (!customersByCode.TryGetValue(
-                    source.Code,
-                    out var customer))
+            // Crear o actualizar clientes.
+            foreach (var source in snapshot.Customers)
             {
-                customer = new Customer
+                if (!customersByCode.TryGetValue(
+                        source.Code,
+                        out var customer))
                 {
-                    Id = Guid.NewGuid(),
-                    ExternalCode = source.Code
-                };
+                    customer = new Customer
+                    {
+                        Id = Guid.NewGuid(),
+                        ExternalCode = source.Code
+                    };
 
-                _dbContext.Customers.Add(customer);
-                customersByCode.Add(source.Code, customer);
-            }
+                    _dbContext.Customers.Add(customer);
+                    customersByCode.Add(source.Code, customer);
+                }
 
-            customer.Name = source.Name;
-            customer.IsActive = source.Active;
-            customer.UpdatedAtUtc = snapshot.ObservedAtUtc;
-            customer.CatalogVersion = snapshot.CatalogVersion;
-        }
-
-        // El endpoint entrega el catálogo completo:
-        // los clientes ausentes se conservan, pero se desactivan.
-        foreach (var customer in customers)
-        {
-            if (!receivedCustomerCodes.Contains(customer.ExternalCode))
-            {
-                customer.IsActive = false;
+                customer.ExternalCode = source.Code;
+                customer.Name = source.Name;
+                customer.IsActive = source.Active;
                 customer.UpdatedAtUtc = snapshot.ObservedAtUtc;
                 customer.CatalogVersion = snapshot.CatalogVersion;
             }
-        }
 
-        // Crear o actualizar productos.
-        foreach (var source in snapshot.Items)
-        {
-            if (!productsByCode.TryGetValue(
-                    source.Code,
-                    out var product))
+            // El endpoint entrega el catálogo completo:
+            // los clientes ausentes se conservan, pero se desactivan.
+            foreach (var customer in customers)
             {
-                product = new Product
+                if (!receivedCustomerCodes.Contains(customer.ExternalCode))
                 {
-                    Id = Guid.NewGuid(),
-                    ExternalCode = source.Code
-                };
-
-                _dbContext.Products.Add(product);
-                productsByCode.Add(source.Code, product);
-            }
-
-            product.Name = source.Name;
-            product.UnitCode = source.UnitCode;
-            product.UnitPrice = source.UnitPrice;
-            product.IsActive = source.Active;
-            product.UpdatedAtUtc = snapshot.ObservedAtUtc;
-            product.CatalogVersion = snapshot.CatalogVersion;
-        }
-
-        // Los pedidos históricos conservan la referencia al producto aunque salga del catálogo.
-        foreach (var product in products)
-        {
-            if (!receivedProductCodes.Contains(product.ExternalCode))
-            {
-                product.IsActive = false;
-                product.UpdatedAtUtc = snapshot.ObservedAtUtc;
-                product.CatalogVersion = snapshot.CatalogVersion;
-
-                // La ausencia del producto invalida su última lectura de existencias.
-                if (inventoriesByProduct.TryGetValue(
-                        product.Id,
-                        out var oldInventory))
-                {
-                    _dbContext.InventorySnapshots.Remove(oldInventory);
+                    customer.IsActive = false;
+                    customer.UpdatedAtUtc = snapshot.ObservedAtUtc;
+                    customer.CatalogVersion = snapshot.CatalogVersion;
                 }
             }
-        }
 
-        // Crear o actualizar existencias.
-        foreach (var source in snapshot.Stocks)
-        {
-            var product = productsByCode[source.ItemCode];
-
-            if (!inventoriesByProduct.TryGetValue(
-                    product.Id,
-                    out var inventory))
+            // Crear o actualizar productos.
+            foreach (var source in snapshot.Items)
             {
-                inventory = new InventorySnapshot
+                if (!productsByCode.TryGetValue(
+                        source.Code,
+                        out var product))
                 {
-                    ProductId = product.Id
-                };
+                    product = new Product
+                    {
+                        Id = Guid.NewGuid(),
+                        ExternalCode = source.Code
+                    };
 
-                _dbContext.InventorySnapshots.Add(inventory);
-                inventoriesByProduct.Add(product.Id, inventory);
+                    _dbContext.Products.Add(product);
+                    productsByCode.Add(source.Code, product);
+                }
+
+                product.ExternalCode = source.Code;
+                product.Name = source.Name;
+                product.UnitCode = source.UnitCode;
+                product.UnitPrice = source.UnitPrice;
+                product.IsActive = source.Active;
+                product.UpdatedAtUtc = snapshot.ObservedAtUtc;
+                product.CatalogVersion = snapshot.CatalogVersion;
             }
 
-            inventory.WarehouseCode = source.WarehouseCode;
-            inventory.Available = source.Available;
-            inventory.ObservedAtUtc = snapshot.ObservedAtUtc;
-            inventory.CatalogVersion = snapshot.CatalogVersion;
+            // Los pedidos históricos conservan la referencia al producto aunque salga del catálogo.
+            foreach (var product in products)
+            {
+                if (!receivedProductCodes.Contains(product.ExternalCode))
+                {
+                    product.IsActive = false;
+                    product.UpdatedAtUtc = snapshot.ObservedAtUtc;
+                    product.CatalogVersion = snapshot.CatalogVersion;
+
+                    // La ausencia del producto invalida su última lectura de existencias.
+                    if (inventoriesByProduct.TryGetValue(
+                            product.Id,
+                            out var oldInventory))
+                    {
+                        _dbContext.InventorySnapshots.Remove(oldInventory);
+                    }
+                }
+            }
+
+            // Crear o actualizar existencias.
+            foreach (var source in snapshot.Stocks)
+            {
+                var product = productsByCode[source.ItemCode];
+
+                if (!inventoriesByProduct.TryGetValue(
+                        product.Id,
+                        out var inventory))
+                {
+                    inventory = new InventorySnapshot
+                    {
+                        ProductId = product.Id
+                    };
+
+                    _dbContext.InventorySnapshots.Add(inventory);
+                    inventoriesByProduct.Add(product.Id, inventory);
+                }
+
+                inventory.WarehouseCode = source.WarehouseCode;
+                inventory.Available = source.Available;
+                inventory.ObservedAtUtc = snapshot.ObservedAtUtc;
+                inventory.CatalogVersion = snapshot.CatalogVersion;
+            }
         }
 
         // El estado se guarda dentro de la misma transacción.
@@ -242,11 +292,15 @@ public sealed class CatalogSyncService : ICatalogSyncService
         DateTime completedAtUtc = DateTime.UtcNow;
 
         syncState.CurrentVersion = snapshot.CatalogVersion;
+        syncState.LastObservedAtUtc = snapshot.ObservedAtUtc;
+        if (!equivalent) syncState.InventoryAnchorUtc = snapshot.ObservedAtUtc;
         syncState.LastSuccessAtUtc = completedAtUtc;
         syncState.LastErrorCode = null;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        // Si el guardado se prolongó demasiado, revertir también el estado.
+        ErpCatalogValidator.ValidateObservation(snapshot.ObservedAtUtc, DateTime.UtcNow);
         await transaction.CommitAsync(cancellationToken);
 
         return new CatalogSyncResultDto

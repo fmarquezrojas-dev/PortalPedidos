@@ -231,6 +231,7 @@ public class CopyRejectedOrderService : ICopyRejectedOrderService
                 ProductId = line.ProductId,
                 ItemCode = line.ItemCode,
                 Description = line.Description,
+                UnitCode = line.UnitCode,
 
                 Quantity = line.Quantity,
                 UnitPrice = line.CurrentUnitPrice.Value,
@@ -447,19 +448,9 @@ public class CopyRejectedOrderService : ICopyRejectedOrderService
             preview.Problems.Add(
                 "Se necesita una sincronización correcta del catálogo.");
         }
-        else
+        else if (!catalog.IsFreshForSubmission(now))
         {
-            DateTime lastSuccess = DateTime.SpecifyKind(
-                catalog.LastSuccessAtUtc.Value,
-                DateTimeKind.Utc);
-
-            if (lastSuccess < now.AddMinutes(-5) ||
-                lastSuccess > now.AddMinutes(1))
-            {
-                preview.Problems.Add(
-                    "El catálogo no está vigente. " +
-                    "Espera una sincronización correcta y recarga.");
-            }
+            preview.Problems.Add("El catálogo no está vigente. Espera una sincronización correcta y recarga.");
         }
 
         var customer = await _db.Customers
@@ -585,6 +576,7 @@ public class CopyRejectedOrderService : ICopyRejectedOrderService
                 {
                     line.ItemCode = product.ExternalCode;
                     line.Description = product.Name;
+                    line.UnitCode = product.UnitCode;
                     line.CurrentUnitPrice = product.UnitPrice;
 
                     line.CurrentLineAmount = decimal.Round(

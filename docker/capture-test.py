@@ -145,6 +145,8 @@ def migration_check(after):
         "20261207204656_TrackEmploymentAssignments",
         "20261208012815_PositionAccessAndDevelopmentScenarios",
         "20261208013724_DocumentRecoveryPermission",
+        "20261212143513_RecordReviewedUnit",
+        "20261212144132_VerifyFullCatalogRead",
     ]
     assert tables == previous["tables"], "La actualización cambió los históricos comerciales"
     assert migrations == [*previous["migrations"], *expected_upgrade], migrations

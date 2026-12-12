@@ -53,6 +53,7 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
                 .Where(stock => stock.WarehouseCode == "01")
                 on product.Id equals stock.ProductId into stockGroup
             from stock in stockGroup.DefaultIfEmpty()
+            from reading in _dbContext.CatalogSyncStates.AsNoTracking().Where(s => s.Id == 1).DefaultIfEmpty()
             select new ProductCatalogItemDto
             {
                 Id = product.Id,
@@ -65,7 +66,9 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
                     : stock.Available,
                 StockObservedAtUtc = stock == null
                     ? (DateTime?)null
-                    : stock.ObservedAtUtc
+                    : reading != null && reading.CurrentVersion == stock.CatalogVersion &&
+                        stock.ObservedAtUtc == reading.InventoryAnchorUtc && reading.LastObservedAtUtc >= stock.ObservedAtUtc
+                        ? reading.LastObservedAtUtc : stock.ObservedAtUtc
             };
 
         var counts = await itemsQuery.GroupBy(item => 1).Select(group => new
@@ -102,11 +105,15 @@ public sealed class ProductCatalogQuery : IProductCatalogQuery
                 state => state.Id == 1,
                 cancellationToken);
 
+        var current = syncState?.CurrentVersion;
+        var anchor = syncState?.InventoryAnchorUtc;
+        var observed = syncState?.LastObservedAtUtc;
         DateTime? catalogObservedAtUtc = await _dbContext
             .InventorySnapshots
             .AsNoTracking()
             .Where(stock => stock.WarehouseCode == "01")
-            .Select(stock => (DateTime?)stock.ObservedAtUtc)
+            .Select(stock => stock.CatalogVersion == current && stock.ObservedAtUtc == anchor && observed >= stock.ObservedAtUtc
+                ? observed : (DateTime?)stock.ObservedAtUtc)
             .MinAsync(cancellationToken);
 
         return new ProductCatalogPageDto

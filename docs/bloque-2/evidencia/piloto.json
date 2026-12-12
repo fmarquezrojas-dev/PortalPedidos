@@ -1,0 +1,33 @@
+{
+  "antes": {
+    "unrelatedReservation": {
+      "uniqueNewDrafts": 1,
+      "firstSaves": 0,
+      "unnecessaryReviews": 1,
+      "edits": 1,
+      "firstEdits": 0
+    },
+    "shortageTest": {
+      "submissionAttempts": 1,
+      "blockedBeforeQueue": 1
+    }
+  },
+  "despues": {
+    "unrelatedReservation": {
+      "uniqueNewDrafts": 1,
+      "firstSaves": 1,
+      "unnecessaryReviews": 0,
+      "edits": 1,
+      "firstEdits": 1
+    },
+    "shortageTest": {
+      "submissionAttempts": 1,
+      "blockedBeforeQueue": 1
+    },
+    "allDecisions": {
+      "decided": 34,
+      "shortage": 1
+    },
+    "automatedCorrectionSeconds": 0.485
+  }
+}

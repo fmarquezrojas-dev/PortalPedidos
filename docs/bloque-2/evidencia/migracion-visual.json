@@ -1,0 +1,52 @@
+{
+  "history": {
+    "SalesOrders": {
+      "n": 49,
+      "digest": "75A8CAB498F926EF71EF83208F727A2173FAAFCC88A611E4DA9B795C1E2AF429"
+    },
+    "SalesOrderLines": {
+      "n": 170,
+      "digest": "9E0FB447C68DF08DC39EB9EF2F282772C051A2288BF0B271E15FE89246D4953C"
+    },
+    "OutboxMessages": {
+      "n": 34,
+      "digest": "4CEC47CE5C7093EE711C6393A574A39A817A220E2B44FE237AA689393429BD8F"
+    }
+  },
+  "unchanged": true,
+  "migrations": [
+    {
+      "MigrationId": "20260928061835_InitialPortal"
+    },
+    {
+      "MigrationId": "20261005191425_AddSalesTeams"
+    },
+    {
+      "MigrationId": "20261005194129_AddSalesTeamToSalesOrders"
+    },
+    {
+      "MigrationId": "20261008161359_AddCustomerAssignments"
+    },
+    {
+      "MigrationId": "20261125234634_AddCustomerCoverages"
+    },
+    {
+      "MigrationId": "20261207202608_AddProfessionalPositions"
+    },
+    {
+      "MigrationId": "20261207204656_TrackEmploymentAssignments"
+    },
+    {
+      "MigrationId": "20261208012815_PositionAccessAndDevelopmentScenarios"
+    },
+    {
+      "MigrationId": "20261208013724_DocumentRecoveryPermission"
+    },
+    {
+      "MigrationId": "20261212143513_RecordReviewedUnit"
+    },
+    {
+      "MigrationId": "20261212144132_VerifyFullCatalogRead"
+    }
+  ]
+}

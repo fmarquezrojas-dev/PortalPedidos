@@ -2,6 +2,8 @@
 
 public sealed class OrderLineDto
 {
+    public string? UnitCode { get; init; }
+    public Guid ProductId { get; init; }
     public int LineNumber { get; init; }
 
     public string ItemCode { get; init; } = string.Empty;

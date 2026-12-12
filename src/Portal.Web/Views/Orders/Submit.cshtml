@@ -1,12 +1,18 @@
 @model Portal.Web.Models.Orders.SubmitOrderViewModel
 
 @using System.Globalization
+@using Portal.Web.Formatting
 
 @{
     ViewData["Title"] = "Confirmar envío";
 
     var culture = CultureInfo.GetCultureInfo("es-PE");
     var order = Model.Details.Order;
+    var products = Model.Review?.Products.ToDictionary(p => p.Id);
+    var customer = Model.Review?.Customer;
+    bool blocked = Model.Review?.CustomerIsEligible != true || order.CustomerName != customer?.Name ||
+        order.CustomerCode != customer?.Code;
+    bool firstIssue = true;
 }
 
 <div class="container py-4">
@@ -26,6 +32,12 @@
 
                     <div class="fw-semibold">
                         @order.CustomerName
+                        @if (blocked && Model.Review != null)
+                        {
+                            <div class="small text-warning-emphasis">
+                                @(customer is null ? "Cliente no disponible para este pedido." : $"Ahora {customer.Code} · {customer.Name}. Verifica el cliente al editar.")
+                            </div>
+                        }
                     </div>
 
                     <div class="small">
@@ -49,7 +61,7 @@
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table align-middle">
+                <table class="table align-middle order-review-table">
                     <thead>
                         <tr>
                             <th scope="col">Producto</th>
@@ -62,12 +74,59 @@
                     <tbody>
                         @foreach (var line in Model.Details.Lines)
                         {
+                            var product = products?.GetValueOrDefault(line.ProductId);
+                            var stock = product?.Stock;
+                            var issue = product?.IsActive != true || product.UnitPrice != line.UnitPrice ||
+                                product.UnitCode != line.UnitCode || product.Name != line.Description ||
+                                stock?.Covers(line.Quantity) != true;
+                            blocked |= issue;
                             <tr>
                                 <td>
                                     <div>@line.Description</div>
                                     <div class="small text-muted">
                                         @line.ItemCode
                                     </div>
+                                    @if (Model.Review is not null)
+                                    {
+                                        <div class="small @(issue ? "text-warning-emphasis" : "text-body-secondary")"
+                                             tabindex="-1" autofocus="@(issue && firstIssue)">
+                                            @if (stock?.Status == "fresh")
+                                            {
+                                                <span>Solicitas @line.Quantity.ToString("0") · Disponibles @stock.Available?.ToString("0") @product?.UnitCode</span>
+                                                @if (stock.Available < line.Quantity)
+                                                {
+                                                    <strong> · Faltan @((line.Quantity - stock.Available.Value).ToString("0"))</strong>
+                                                }
+                                                <span> · Almacén 01 · Lectura @PortalDateTime.Format(stock.ObservedAtUtc), Lima</span>
+                                            }
+                                            else
+                                            {
+                                                <span>@(stock?.Status == "missing" ? "Sin registro de inventario" : "Lectura vencida") · Espera la siguiente actualización.</span>
+                                            }
+                                            @if (stock?.ConnectionProblem == true)
+                                            {
+                                                <span>Última actualización sin conexión al ERP.</span>
+                                            }
+                                            @if (product?.IsActive != true)
+                                            {
+                                                <strong>Producto no disponible. Sustitúyelo o quita la línea.</strong>
+                                            }
+                                            else
+                                            {
+                                                @if (product.Name != line.Description || product.UnitCode != line.UnitCode)
+                                                {
+                                                    <div>Antes @line.Description · @(line.UnitCode ?? "unidad sin verificar"). Ahora @product.Name · @product.UnitCode. Revisa al editar.</div>
+                                                }
+                                                @if (product.UnitPrice != line.UnitPrice)
+                                                {
+                                                    var delta = decimal.Round(product.UnitPrice * line.Quantity, 2, MidpointRounding.AwayFromZero) - line.LineAmount;
+                                                    <div>Precio PEN @line.UnitPrice.ToString("0.00##", culture) → @product.UnitPrice.ToString("0.00##", culture).
+                                                        Diferencia PEN @delta.ToString("+0.00;-0.00;0.00", culture). Confirma el cambio al editar.</div>
+                                                }
+                                            }
+                                        </div>
+                                        if (issue) firstIssue = false;
+                                    }
                                 </td>
 
                                 <td class="text-end">
@@ -122,6 +181,13 @@
     }
     else
     {
+        @if (blocked)
+        {
+            <div class="alert alert-info" role="alert">
+                Revisa las líneas antes de enviar. El borrador se conserva.
+                <a asp-action="Edit" asp-route-id="@Model.Id">Editar borrador</a>
+            </div>
+        }
         <div class="alert alert-warning">
             <strong>
                 Después de confirmar no podrás editar ni cancelar
@@ -157,7 +223,7 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2">
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="btn btn-primary" disabled="@blocked">
                     Confirmar envío
                 </button>
 

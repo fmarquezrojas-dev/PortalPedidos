@@ -25,4 +25,7 @@ public sealed class SubmitOrderViewModel
 
     [BindNever]
     public bool CustomerOutsidePortfolio { get; set; }
+
+    [BindNever, ValidateNever]
+    public OrderDraftFormDataDto? Review { get; set; }
 }

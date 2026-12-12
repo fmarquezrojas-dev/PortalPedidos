@@ -195,6 +195,7 @@ public sealed class OrderQuery : IOrderQuery
             .Select(line => new OrderLineDto
             {
                 LineNumber = line.LineNumber,
+                ProductId = line.ProductId, UnitCode = line.UnitCode,
                 ItemCode = line.ItemCode,
                 Description = line.Description,
                 Quantity = line.Quantity,

@@ -1,5 +1,7 @@
 # PortalPedidos
 
+[![Captura de pedidos](https://github.com/fmarquezrojas-dev/PortalPedidos/actions/workflows/capture.yml/badge.svg?branch=master)](https://github.com/fmarquezrojas-dev/PortalPedidos/actions/workflows/capture.yml) · [Cambios recientes](CHANGELOG.md) · [Resultados con Grafana k6](#pruebas-y-resultados)
+
 **Del borrador del vendedor a la confirmación del ERP.** PortalPedidos es una aplicación web de gestión comercial en .NET 10. Permite preparar pedidos, distribuir una cartera de clientes entre vendedores y seguir cada envío hasta conocer su resultado. El repositorio incluye un **simulador ERP** con catálogo, precios, existencias y recibos para que puedas probar el recorrido completo en tu equipo.
 
 [Probar con Docker](#probar-con-docker-desktop) · [Abrir en Windows](#ejecutar-en-windows-con-sql-server) · [Ver los 11 módulos](#los-once-módulos) · [Leer el manual en PDF](docs/Manual-PortalPedidos.pdf) · [Explorar los archivos](#archivos-del-repositorio)
@@ -16,6 +18,14 @@
 4. **Respuesta incierta.** Si se corta la comunicación, el operador puede abrir el intento y consultar la próxima comprobación. El portal vuelve a preguntar por la referencia original antes de decidir si corresponde reenviar. Así, un vendedor puede volver al mismo pedido y averiguar qué ocurrió.
 
 En la prueba del **pedido #1005** se perdió la respuesta después de que el ERP aceptara siete unidades. La consulta posterior recuperó la aceptación. Al comparar las bases antes y después, se encontró **un pedido, un mensaje de salida, un recibo y siete unidades reservadas**. [Ver el registro de la prueba](docs/evidencia/2026-12-08/capture-lost-response.json)
+
+### Disponibilidad y revisión de pedidos
+
+Al crear o editar un pedido, el vendedor ve las unidades enteras disponibles en el almacén 01 y la hora de la lectura en Lima. Puede guardar un borrador con faltantes. Antes de enviarlo, ve juntos los cambios de precio, las cantidades pendientes y los productos que debe corregir. El vendedor acepta los nuevos importes al editar y guardar.
+
+El servidor vuelve a validar la cartera y las existencias antes de encolar. Si la lectura falta o ha vencido, conserva el borrador y bloquea el envío. Si dos vendedores solicitan las últimas unidades, el ERP decide qué pedido acepta y reserva el stock.
+
+[Ver la revisión en móvil](docs/bloque-2/evidencia/verificado-Submit-dark-390.png) · [Casos de concurrencia y recuperación](docs/bloque-2/README.md)
 
 ## Probar con Docker Desktop
 
@@ -107,7 +117,24 @@ PortalPedidos utiliza **ASP.NET Core MVC y Razor, C#, ASP.NET Core Identity, Ent
 
 El patrón **Outbox** permite guardar el pedido y su mensaje como una sola operación en el portal. Un trabajador entrega ese mensaje usando una referencia estable. Por su parte, el simulador registra el recibo y la reserva en una transacción. Esa separación permite recuperar el resultado de un envío interrumpido y evita reservar dos veces las mismas unidades. [Servicio de borradores](src/Portal.Infrastructure/Services/Orders/OrderDraftService.cs) · [Procesador Outbox](src/Portal.Infrastructure/Integration/OrderOutboxProcessor.cs) · [Recepción en el ERP](src/ErpSimulator.Api/Services/Orders/ErpOrderService.cs)
 
+La sincronización valida la lectura completa del catálogo antes de aplicarla. Con un catálogo equivalente, EF Core actualiza solo el estado de sincronización. Las migraciones registran la unidad revisada por línea y el control de lectura completa. [Decisiones técnicas y reversión](docs/bloque-2/DECISIONES-TECNICAS.md)
+
 ## Pruebas y resultados
+
+### Laboratorio del 12 de diciembre de 2026
+
+| Prueba con datos sintéticos | Resultado observado |
+| --- | --- |
+| [Grafana k6 · Bloque 1](docs/performance/INFORME.md) | 42.532 solicitudes y 2.052 pedidos confirmados en 17 pruebas y 7 calentamientos. Una ejecución superó el umbral p95 de edición. |
+| [Catálogo equivalente](docs/bloque-2/evidencia/sync.csv) | En tres ciclos de 25.000 filas comerciales, las entidades guardadas por ciclo bajaron de 25.001 a 1. |
+| [Carga mixta · Bloque 2](docs/bloque-2/RENDIMIENTO-ANTES-DESPUES.md) | Cinco sesiones, 5.691 solicitudes y 90 pedidos confirmados. El mayor p95 de encolado fue 22,28 ms. Hasta la decisión del ERP llegó a 9,09 s, con 9,08 s de espera antes del intento. |
+| [Mantenimiento](docs/bloque-2/evidencia/nuget-despues.json) | EF Core e Identity para EF Core en 10.0.16. La auditoría de NuGet de los cinco proyectos no reportó vulnerabilidades directas ni transitivas. |
+
+Para compilar, ejecuta `dotnet build PortalPedidos.slnx -c Release` con el SDK de .NET 10. Para probar el flujo en un proyecto Compose aislado, sigue los [requisitos del laboratorio](docs/performance/README.md) y ejecuta `./scripts/Test-Performance.ps1 -Profile Smoke` desde PowerShell. Los informes quedan en `artifacts/portalpedidos-perf-*/`.
+
+[Reproducir el Bloque 2](docs/bloque-2/REPRODUCIR.md) · [Flujo manual de rendimiento](.github/workflows/performance.yml) · [Alcance y pendientes](docs/bloque-2/CONTINUIDAD.md)
+
+### Validación anterior
 
 La validación del **8 de diciembre de 2026** registra el entorno y la evidencia de cada recorrido. Los números de pedido y las cantidades que aparecen en los informes pertenecen a sus respectivas instalaciones de prueba.
 
@@ -130,12 +157,15 @@ Este mapa incluye todas las entradas de la raíz. Los enlaces de carpeta abren s
 | [docs/](docs/) | Manuales, rediseño aprobado, guías de Windows e interfaz, capturas y evidencias. El desglose está debajo. |
 | [src/](src/) | Los cinco proyectos de la solución descritos en Arquitectura y [Shared](src/Shared/), que contiene código compartido de arranque y demostración. |
 | [docker/](docker/) | Instalación, contenedores, configuración SQL, datos de prueba, pruebas HTTP y de navegador, utilidades y resultados documentados. |
+| [performance/](performance/) | Escenarios k6, datos sintéticos y conciliación de pedidos. |
+| [tests/](tests/) | Validación del catálogo, contratos y regresiones comerciales. |
 | [scripts/](scripts/) | [Iniciar los servicios locales](scripts/Iniciar-ServiciosLocales.ps1) y [cargar la demostración local](scripts/Cargar-DemoLocal.ps1). |
 | [.github/](.github/) | [Workflow de compilación y pruebas](.github/workflows/capture.yml) para GitHub Actions. |
 | [ClassLibrary1/](ClassLibrary1/) | Biblioteca con solución propia, independiente de los cinco proyectos de PortalPedidos. |
 
 | Archivo de la raíz | Para qué sirve |
 | --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | Cambios por bloque y enlaces a evidencias. |
 | [README.md](README.md) | Presentación del proyecto, instalación y mapa del repositorio. |
 | [PortalPedidos.slnx](PortalPedidos.slnx) | Solución principal para abrir en Visual Studio o compilar con el SDK de .NET. |
 | [PortalPedidos.slnLaunch](PortalPedidos.slnLaunch) | Perfil compartido de Visual Studio para iniciar juntos el portal y el simulador. |

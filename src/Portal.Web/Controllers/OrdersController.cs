@@ -26,18 +26,20 @@ namespace Portal.Web.Controllers;
     Location = ResponseCacheLocation.None)]
 public sealed class OrdersController : Controller
 {
+    private readonly ISelectionProof _proof;
     private readonly IOrderQuery _orderQuery;
     private readonly IOrderDraftService _draftService;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<OrdersController> _logger;
 
     public OrdersController(
-        IOrderQuery orderQuery,
+        IOrderQuery orderQuery, ISelectionProof proof,
         IOrderDraftService draftService,
         ICurrentUser currentUser,
         ILogger<OrdersController> logger)
     {
         _orderQuery = orderQuery;
+        _proof = proof;
         _draftService = draftService;
         _currentUser = currentUser;
         _logger = logger;
@@ -234,6 +236,7 @@ public sealed class OrdersController : Controller
                 "El pedido debe contener entre 1 y 100 líneas.");
         }
 
+        var firstAttempt = OrderPilot.Begin(model.DraftId);
         if (ModelState.IsValid)
         {
             try
@@ -241,13 +244,16 @@ public sealed class OrdersController : Controller
                 var request = new CreateOrderDraftRequest
                 {
                     DraftId = model.DraftId,
+                    AcceptCurrentPrices = model.AcceptCurrentPrices,
                     CustomerId = model.CustomerId!.Value,
+                    CustomerProof = model.CustomerProof,
                     RequestedDate = model.RequestedDate!.Value,
                     CatalogVersion = model.CatalogVersion,
                     Lines = model.Lines
                         .Select(line => new CreateOrderDraftLineRequest
                         {
                             ProductId = line.ProductId!.Value,
+                            Proof = line.Proof,
                             Quantity = line.Quantity
                         })
                         .ToArray()
@@ -257,6 +263,7 @@ public sealed class OrdersController : Controller
                     request,
                     cancellationToken);
 
+                OrderPilot.Success(orderId, firstAttempt);
                 TempData["SuccessMessage"] =
                     "El borrador se guardó correctamente.";
 
@@ -307,6 +314,8 @@ public sealed class OrdersController : Controller
                 "Revisa los precios antes de volver a guardar.");
         }
 
+        OrderPilot.Blocked(model.DraftId, false);
+        PrepareReview(model, null);
         model.CatalogVersion = model.FormData.CatalogVersion;
 
         // Permitir que el campo oculto muestre la versión recargada.
@@ -367,6 +376,7 @@ public sealed class OrdersController : Controller
                 .ToList()
         };
 
+        PrepareReview(model, draft);
         AddCustomerAvailabilityError(model);
 
         return View("Create", model);
@@ -442,6 +452,7 @@ public sealed class OrdersController : Controller
                 {
                     Id = id,
                     CustomerId = model.CustomerId!.Value,
+                    CustomerProof = model.CustomerProof,
                     RequestedDate = model.RequestedDate!.Value,
                     CatalogVersion = model.CatalogVersion,
                     RowVersion = rowVersion,
@@ -450,6 +461,7 @@ public sealed class OrdersController : Controller
                         .Select(line => new CreateOrderDraftLineRequest
                         {
                             ProductId = line.ProductId!.Value,
+                            Proof = line.Proof,
                             Quantity = line.Quantity
                         })
                         .ToArray()
@@ -464,6 +476,7 @@ public sealed class OrdersController : Controller
                     return NotFound();
                 }
 
+                OrderPilot.Success(id);
                 TempData["SuccessMessage"] =
                     "Los cambios del borrador se guardaron correctamente.";
 
@@ -531,10 +544,12 @@ public sealed class OrdersController : Controller
         {
             ModelState.AddModelError(
                 string.Empty,
-                "Se cargaron los precios actuales del catálogo. " +
+                "El catálogo cambió. Se cargaron los precios actuales. " +
                 "Revísalos antes de volver a guardar.");
         }
 
+        OrderPilot.Blocked(id, false);
+        PrepareReview(model, draft);
         model.CatalogVersion = model.FormData.CatalogVersion;
 
         ModelState.Remove(nameof(CreateOrderViewModel.CatalogVersion));
@@ -786,6 +801,8 @@ public sealed class OrdersController : Controller
             Id = id,
             RowVersion = Convert.ToBase64String(draft.RowVersion),
             Details = details,
+            Review = await _draftService.GetFormDataAsync(draft.CustomerId,
+                draft.Lines.Select(l => l.ProductId).ToArray(), cancellationToken),
             CanSubmit = details.Order.Status == OrderStatus.Draft
         });
     }
@@ -838,6 +855,7 @@ public sealed class OrdersController : Controller
         {
             try
             {
+                OrderPilot.Submission();
                 bool queued = await _draftService.QueueAsync(
                     new SubmitOrderDraftRequest
                     {
@@ -851,6 +869,7 @@ public sealed class OrdersController : Controller
                     return NotFound();
                 }
 
+                OrderPilot.Success(id, submission: true);
                 TempData["SuccessMessage"] =
                     "La solicitud de envío quedó registrada. " +
                     "Consulta el estado del pedido en este detalle.";
@@ -862,6 +881,7 @@ public sealed class OrdersController : Controller
             catch (OrderSubmissionException exception)
             {
                 Response.StatusCode = 409;
+                if (exception.Code == "INSUFFICIENT_STOCK") OrderPilot.Blocked(id, true);
                 model.CustomerOutsidePortfolio = exception.Code == "OUTSIDE_PORTFOLIO";
 
                 _logger.LogWarning(
@@ -929,6 +949,13 @@ public sealed class OrdersController : Controller
         model.Details = details;
         model.CanSubmit = details.Order.Status == OrderStatus.Draft;
 
+        if (model.CanSubmit && !model.CustomerOutsidePortfolio)
+        {
+            var draft = await _draftService.GetEditableAsync(id, cancellationToken);
+            if (draft is null) return NotFound();
+            model.Review = await _draftService.GetFormDataAsync(draft.CustomerId,
+                draft.Lines.Select(l => l.ProductId).ToArray(), cancellationToken);
+        }
         model.ConfirmSubmission = false;
 
         ModelState.Remove(nameof(SubmitOrderViewModel.ConfirmSubmission));
@@ -936,6 +963,43 @@ public sealed class OrdersController : Controller
         // Mantener la versión revisada originalmente.
         // Una recarga explícita obtendrá la nueva RowVersion.
         return View(model);
+    }
+
+    private void PrepareReview(CreateOrderViewModel model, OrderDraftEditDto? saved)
+    {
+        var customer = model.FormData.Customer;
+        bool posted = HttpMethods.IsPost(Request.Method);
+        if (customer is not null)
+        {
+            var old = _proof.Read(model.CustomerProof, customer.Id);
+            model.PreviousCustomer = old?.Name ?? (saved?.CustomerId == customer.Id ? saved.CustomerName : null);
+            model.NeedsReview = posted && (old is null || old.RequiresAcceptance || old.Name != customer.Name ||
+                old.Code != customer.Code || old.Version < model.CatalogVersion || old.Version > customer.CatalogVersion);
+        }
+        var products = model.FormData.Products.ToDictionary(p => p.Id);
+        var previous = saved?.Lines.ToDictionary(l => l.ProductId);
+        foreach (var line in model.Lines)
+        {
+            if (line.ProductId is not Guid id || !products.TryGetValue(id, out var p)) continue;
+            var old = _proof.Read(line.Proof, id);
+            if (posted && (old is null || old.RequiresAcceptance || old.Unit != p.UnitCode ||
+                old.Name != p.Name || old.Code != p.Code || old.Price != p.UnitPrice ||
+                old.Version < model.CatalogVersion || old.Version > p.CatalogVersion))
+                model.NeedsReview = true;
+            line.Previous = old;
+            if (previous?.TryGetValue(id, out var original) == true && old is null)
+                line.Previous = new(id, p.Code, original.Description, 0, original.UnitCode, original.UnitPrice);
+        }
+        if (!model.NeedsReview) return;
+
+        // La aceptación viaja ligada a la selección renovada, nunca a un precio del navegador.
+        if (customer is not null)
+            customer.Proof = _proof.Issue(new(customer.Id, customer.Code, customer.Name, customer.CatalogVersion,
+                RequiresAcceptance: true));
+        foreach (var p in products.Values.Where(p => p.IsActive))
+            p.Proof = _proof.Issue(new(p.Id, p.Code, p.Name, p.CatalogVersion, p.UnitCode, p.UnitPrice, true));
+        model.AcceptCurrentPrices = false;
+        ModelState.Remove(nameof(model.AcceptCurrentPrices));
     }
 
     private static Guid[] SelectedProductIds(CreateOrderViewModel model) =>
