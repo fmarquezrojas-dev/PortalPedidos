@@ -1,0 +1,43 @@
+name: Rendimiento local
+on:
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: Ejecutar SMOKE en Compose aislado
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: dotnet build PortalPedidos.slnx -c Release
+      - run: dotnet run --project tests/CatalogCheck -c Release
+      - name: Validar ejecutor y escenarios sin enviar tráfico
+        shell: pwsh
+        run: |
+          [void][scriptblock]::Create((Get-Content -Raw scripts/Test-Performance.ps1))
+          python -B performance/run.py --help
+          if ($LASTEXITCODE) { throw 'Python' }
+          $image = python -B -c "import sys; sys.path.insert(0,'performance'); from lab import K6; print(K6)"
+          docker run --rm --network none -v "${PWD}/performance/k6:/perf:ro" -v "${PWD}/.gitignore:/run/seed-password:ro" $image inspect -e PROFILE=smoke -e USERS=4 -e SECONDS=60 -e SCENARIO=all -e BATCH=0 /perf/main.js
+      - name: SMOKE funcional
+        if: inputs.smoke
+        shell: pwsh
+        run: ./scripts/Test-Performance.ps1 -Profile Smoke -Data Small -FunctionalOnly
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.smoke
+        with:
+          name: rendimiento-smoke
+          path: artifacts/portalpedidos-perf-*/*.json
+          retention-days: 7
+          if-no-files-found: warn

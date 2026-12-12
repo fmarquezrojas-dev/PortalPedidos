@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Portal.Application.DTOs.Erp;
 using Portal.Application.Exceptions;
 
@@ -24,16 +25,7 @@ internal static class ErpCatalogValidator
             Fail("El portal está configurado para el almacén 01.");
         }
 
-        DateTime now = DateTime.UtcNow;
-
-        if (snapshot.ObservedAtUtc.Kind != DateTimeKind.Utc ||
-            snapshot.ObservedAtUtc < now.AddMinutes(-5) ||
-            snapshot.ObservedAtUtc > now.AddMinutes(1))
-        {
-            Fail(
-                "La fecha del catálogo debe estar en UTC y ser reciente. " +
-                "Revisa también la hora de ambos equipos.");
-        }
+        ValidateObservation(snapshot.ObservedAtUtc, DateTime.UtcNow);
 
         if (snapshot.Customers is null ||
             snapshot.Items is null ||
@@ -43,9 +35,9 @@ internal static class ErpCatalogValidator
         }
 
         // Una instantánea vacía desactivaría todos los registros del catálogo.
-        if (snapshot.Customers!.Count == 0 ||
-            snapshot.Items!.Count == 0 ||
-            snapshot.Stocks!.Count == 0)
+        if (snapshot.Customers.Count == 0 ||
+            snapshot.Items.Count == 0 ||
+            snapshot.Stocks.Count == 0)
         {
             Fail(
                 "El catálogo debe incluir clientes, productos y existencias.");
@@ -68,7 +60,7 @@ internal static class ErpCatalogValidator
                 Fail("El catálogo contiene un cliente nulo.");
             }
 
-            ValidateText(customer!.Code, 50, "Código de cliente");
+            ValidateText(customer.Code, 50, "Código de cliente");
             ValidateText(customer.Name, 200, "Nombre de cliente");
 
             if (!customerCodes.Add(customer.Code))
@@ -87,7 +79,7 @@ internal static class ErpCatalogValidator
                 Fail("El catálogo contiene un producto nulo.");
             }
 
-            ValidateText(item!.Code, 50, "Código de producto");
+            ValidateText(item.Code, 50, "Código de producto");
             ValidateText(item.Name, 200, "Nombre de producto");
             ValidateText(item.UnitCode, 20, "Unidad de producto");
 
@@ -116,7 +108,7 @@ internal static class ErpCatalogValidator
                 Fail("El catálogo contiene un registro de stock nulo.");
             }
 
-            ValidateText(stock!.ItemCode, 50, "Código de producto del stock");
+            ValidateText(stock.ItemCode, 50, "Código de producto del stock");
 
             if (stock.WarehouseCode != "01")
             {
@@ -149,6 +141,18 @@ internal static class ErpCatalogValidator
         }
     }
 
+    public static void ValidateObservation(DateTime observed, DateTime now)
+    {
+        if (observed.Kind != DateTimeKind.Utc ||
+            observed < now.AddMinutes(-5) ||
+            observed > now.AddMinutes(1))
+        {
+            Fail(
+                "La fecha del catálogo debe estar en UTC y ser reciente. " +
+                "Revisa también la hora de ambos equipos.");
+        }
+    }
+
     private static void ValidateText(
         string? value,
         int maxLength,
@@ -164,6 +168,7 @@ internal static class ErpCatalogValidator
         }
     }
 
+    [DoesNotReturn]
     private static void Fail(string message)
     {
         throw new ErpClientException(

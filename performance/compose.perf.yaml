@@ -1,0 +1,28 @@
+# Se combina con compose.yaml en un directorio privado por ejecución.
+x-identity: &identity
+  portalpedidos.performance: ${PERF_ID:?}
+services:
+  sql:
+    labels: *identity
+    mem_limit: 3g
+    environment:
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+  erp:
+    labels: *identity
+    mem_limit: 768m
+  portal:
+    labels: *identity
+    mem_limit: 1g
+    ports: !reset []
+networks:
+  default:
+    internal: true
+    labels: *identity
+    ipam:
+      config:
+        - subnet: ${PERF_SUBNET:?}
+volumes:
+  sql-data:
+    labels: *identity
+  portal-keys:
+    labels: *identity

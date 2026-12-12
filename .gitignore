@@ -35,6 +35,8 @@ artifacts/
 
 # Local continuity notes, Python caches and personal deployment/data artifacts
 /HANDOFF.md
+/_contexto/
+/bloque_1.md
 **/__pycache__/
 *.pyc
 **/Properties/PublishProfiles/*
